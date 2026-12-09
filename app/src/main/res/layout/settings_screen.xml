@@ -1,0 +1,11 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Settings" android:textColor="@color/text_primary" android:textSize="22sp" android:textStyle="bold"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="INFERENCE" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.12"/>
+  <TextView android:id="@+id/settings_mode" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/panel_bg" android:padding="16dp" android:text="Offline · INT8 model on this device" android:textColor="@color/text_primary" android:textSize="14sp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="AUDIO &amp; STORAGE" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.12"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/panel_bg" android:padding="16dp" android:text="Generated recordings&#10;Saved locally on this device" android:textColor="@color/text_primary" android:textSize="14sp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="ABOUT" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.12"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:background="@drawable/panel_bg" android:padding="16dp" android:text="agogoTTS&#10;Mawu a Chichewa&#10;Designed &amp; built by James Mlelemba" android:textColor="@color/text_primary" android:textSize="14sp"/>
+ </LinearLayout>
+</ScrollView>
