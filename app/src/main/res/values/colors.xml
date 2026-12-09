@@ -1,7 +1,14 @@
 <resources>
-    <color name="canvas">#101114</color><color name="surface">#1B1C20</color>
-    <color name="surface_raised">#222329</color><color name="graphite">#B8B5AE</color>
-    <color name="accent">#D0CDC6</color><color name="text_primary">#E8E5DF</color>
-    <color name="text_secondary">#96938D</color><color name="line">#34353A</color>
+    <color name="canvas">#0D0E10</color>
+    <color name="surface">#17181B</color>
+    <color name="surface_raised">#202125</color>
+    <color name="graphite">#A9A69F</color>
+    <color name="accent">#F0EDE5</color>
+    <color name="text_primary">#F0EDE5</color>
+    <color name="text_secondary">#96938D</color>
+    <color name="line">#303136</color>
     <color name="ink">#17181B</color>
+    <color name="ready">#78927B</color>
+    <color name="bee_indigo">#2C3A67</color>
+    <color name="bee_ochre">#C8943E</color>
 </resources>
