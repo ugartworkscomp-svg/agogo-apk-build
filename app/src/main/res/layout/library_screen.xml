@@ -1,0 +1,5 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="20dp">
+ <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Your recordings" android:textColor="@color/text_primary" android:textSize="22sp" android:textStyle="bold"/>
+ <EditText android:id="@+id/library_search" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="16dp" android:background="@drawable/panel_bg" android:hint="Search recordings" android:paddingStart="14dp" android:paddingEnd="14dp" android:textColor="@color/text_primary" android:textColorHint="@color/text_secondary" android:singleLine="true" android:textSize="14sp"/>
+ <TextView android:id="@+id/library_empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:text="Your generated audio will appear here." android:textColor="@color/text_secondary" android:textSize="13sp"/>
+</LinearLayout>
