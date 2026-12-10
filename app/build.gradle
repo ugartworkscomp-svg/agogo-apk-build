@@ -22,7 +22,8 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.core:core:1.15.0'\n    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.19.2'
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.19.2'
 }
 
 def generatedBeeRes = layout.buildDirectory.dir("generated/agogoBeeRes")
