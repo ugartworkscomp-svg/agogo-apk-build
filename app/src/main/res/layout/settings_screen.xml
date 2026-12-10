@@ -25,7 +25,7 @@
       android:text="ABOUT" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
       android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/panel_bg" android:padding="16dp">
-    <ImageView android:layout_width="54dp" android:layout_height="54dp" android:src="@drawable/ic_launcher_bee"
+    <ImageView android:layout_width="54dp" android:layout_height="54dp" android:src="@drawable/ic_launcher_original"
         android:contentDescription="agogoTTS bumblebee logo"/>
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
         android:orientation="vertical" android:layout_marginStart="14dp">
