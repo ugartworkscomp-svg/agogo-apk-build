@@ -190,14 +190,18 @@ public class MainActivity extends Activity {
 
     private void requestSpeech(String text, String model, TextView generate,
                                TextView status, View playback) {
+        boolean streaming = prefs().getBoolean("streaming_enabled", false);
         generate.setEnabled(false);
-        generate.setText("Connecting…");
-        status.setText("Sending text to the agogoTTS cloud voice…");
+        generate.setText(streaming ? "Streaming…" : "Connecting…");
+        status.setText(streaming ? "Connecting to the live Chichewa voice…" :
+                "Sending text to the agogoTTS cloud voice…");
         playback.setVisibility(View.GONE);
         network.execute(() -> {
             HttpURLConnection connection = null;
+            android.media.AudioTrack liveTrack = null;
+            File rawPcm = null;
             try {
-                URL url = new URL(CLOUD_API + "/v1/tts");
+                URL url = new URL(CLOUD_API + (streaming ? "/v1/tts/stream" : "/v1/tts"));
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestMethod("POST");
                 connection.setConnectTimeout(20000);
@@ -217,16 +221,78 @@ public class MainActivity extends Activity {
                     String detail = err == null ? "HTTP " + code : readText(err);
                     throw new IllegalStateException(detail);
                 }
-                String type = connection.getContentType();
-                if (type == null || !type.toLowerCase(java.util.Locale.ROOT).contains("audio/wav"))
-                    throw new IllegalStateException("The server did not return a WAV audio file.");
                 File dir = new File(getFilesDir(), "recordings");
                 if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot create recordings folder.");
                 File target = new File(dir, "agogo-" + System.currentTimeMillis() + ".wav");
-                try (InputStream in = connection.getInputStream();
-                     FileOutputStream out = new FileOutputStream(target)) {
-                    byte[] buffer = new byte[16384]; int n;
-                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                if (streaming) {
+                    int sampleRate = connection.getHeaderFieldInt("X-Sample-Rate", 22050);
+                    rawPcm = File.createTempFile("agogo-stream-", ".pcm", getCacheDir());
+                    long total = 0;
+                    int carry = -1;
+                    try (InputStream in = connection.getInputStream();
+                         FileOutputStream pcmOut = new FileOutputStream(rawPcm)) {
+                        byte[] buffer = new byte[8192];
+                        int n;
+                        while ((n = in.read(buffer)) != -1) {
+                            int offset = 0;
+                            if (carry >= 0) {
+                                byte[] aligned = new byte[n + 1];
+                                aligned[0] = (byte) carry;
+                                System.arraycopy(buffer, 0, aligned, 1, n);
+                                buffer = aligned;
+                                n++;
+                                carry = -1;
+                            }
+                            if ((n & 1) != 0) { carry = buffer[n - 1] & 0xff; n--; }
+                            if (n <= 0) continue;
+                            pcmOut.write(buffer, 0, n);
+                            total += n;
+                            if (liveTrack == null) {
+                                int min = android.media.AudioTrack.getMinBufferSize(sampleRate,
+                                        android.media.AudioFormat.CHANNEL_OUT_MONO,
+                                        android.media.AudioFormat.ENCODING_PCM_16BIT);
+                                int bufferSize = Math.max(min, sampleRate * 2);
+                                liveTrack = new android.media.AudioTrack.Builder()
+                                        .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                                                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                                        .setAudioFormat(new android.media.AudioFormat.Builder()
+                                                .setSampleRate(sampleRate)
+                                                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                                                .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
+                                        .setBufferSizeInBytes(bufferSize)
+                                        .setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
+                                liveTrack.play();
+                                main.post(() -> status.setText("Streaming speech · playing as it arrives…"));
+                            }
+                            int written = 0;
+                            while (written < n) {
+                                int count = liveTrack.write(buffer, written, n - written,
+                                        android.media.AudioTrack.WRITE_BLOCKING);
+                                if (count < 0) throw new IllegalStateException("Live audio playback failed (" + count + ").");
+                                written += count;
+                            }
+                        }
+                        if (carry >= 0) throw new IllegalStateException("The audio stream ended with an incomplete PCM sample.");
+                    }
+                    if (total == 0) throw new IllegalStateException("The cloud service returned no streamed audio.");
+                    if (liveTrack != null) {
+                        liveTrack.stop();
+                        liveTrack.release();
+                        liveTrack = null;
+                    }
+                    writeWav(rawPcm, target, sampleRate);
+                    rawPcm.delete();
+                    rawPcm = null;
+                } else {
+                    String type = connection.getContentType();
+                    if (type == null || !type.toLowerCase(java.util.Locale.ROOT).contains("audio/wav"))
+                        throw new IllegalStateException("The server did not return a WAV audio file.");
+                    try (InputStream in = connection.getInputStream();
+                         FileOutputStream out = new FileOutputStream(target)) {
+                        byte[] buffer = new byte[16384]; int n;
+                        while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                    }
                 }
                 if (target.length() < 44) throw new IllegalStateException("The returned WAV file is empty or incomplete.");
                 latestAudio = target;
@@ -234,9 +300,11 @@ public class MainActivity extends Activity {
                 main.post(() -> {
                     generate.setEnabled(true);
                     generate.setText("Generate speech");
-                    status.setText("Speech generated · " + formatBytes(target.length()));
+                    status.setText((streaming ? "Stream complete" : "Speech generated") +
+                            " · " + formatBytes(target.length()));
                     playback.setVisibility(View.VISIBLE);
-                    Toast.makeText(this, "Speech generated", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, streaming ? "Streaming generation complete" :
+                            "Speech generated", Toast.LENGTH_SHORT).show();
                 });
             } catch (Exception e) {
                 String message = e.getMessage() == null ? "Unable to generate speech." : e.getMessage();
@@ -246,9 +314,31 @@ public class MainActivity extends Activity {
                     status.setText("Generation failed: " + message);
                 });
             } finally {
+                if (liveTrack != null) {
+                    try { liveTrack.stop(); } catch (Exception ignored) {}
+                    liveTrack.release();
+                }
+                if (rawPcm != null) rawPcm.delete();
                 if (connection != null) connection.disconnect();
             }
         });
+    }
+
+    private void writeWav(File pcm, File wav, int sampleRate) throws Exception {
+        long dataSize = pcm.length();
+        try (InputStream in = new java.io.FileInputStream(pcm);
+             FileOutputStream out = new FileOutputStream(wav)) {
+            byte[] header = new byte[44];
+            java.nio.ByteBuffer b = java.nio.ByteBuffer.wrap(header).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            b.put(new byte[]{'R','I','F','F'}); b.putInt((int) (36 + dataSize));
+            b.put(new byte[]{'W','A','V','E'}); b.put(new byte[]{'f','m','t',' '});
+            b.putInt(16); b.putShort((short) 1); b.putShort((short) 1);
+            b.putInt(sampleRate); b.putInt(sampleRate * 2); b.putShort((short) 2);
+            b.putShort((short) 16); b.put(new byte[]{'d','a','t','a'}); b.putInt((int) dataSize);
+            out.write(header);
+            byte[] buffer = new byte[16384]; int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+        }
     }
 
     private String readText(InputStream input) throws Exception {
