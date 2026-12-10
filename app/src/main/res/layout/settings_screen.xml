@@ -10,6 +10,25 @@
       android:layout_marginTop="9dp" android:background="@drawable/panel_bg" android:padding="16dp"
       android:text="Offline · INT8 model on this device" android:textColor="@color/text_primary" android:textSize="14sp"/>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
+      android:text="PRONUNCIATION" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
+      android:orientation="vertical" android:background="@drawable/panel_bg" android:padding="16dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tone generation"
+        android:textColor="@color/text_primary" android:textSize="14sp"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp"
+        android:text="Neural prediction uses the Chichewa G2P model. Hardcoded mode marks vowels."
+        android:textColor="@color/text_secondary" android:textSize="12sp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+        android:orientation="horizontal" android:gravity="center_vertical">
+      <TextView android:id="@+id/tone_neural" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1"
+          android:gravity="center" android:background="@drawable/button_secondary_bg" android:text="Neural"
+          android:textColor="@color/text_primary" android:textSize="12sp"/>
+      <TextView android:id="@+id/tone_hardcoded" android:layout_width="0dp" android:layout_height="38dp" android:layout_weight="1"
+          android:layout_marginStart="8dp" android:gravity="center" android:background="@drawable/button_secondary_bg"
+          android:text="Hardcoded" android:textColor="@color/text_secondary" android:textSize="12sp"/>
+    </LinearLayout>
+  </LinearLayout>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
       android:text="AUDIO &amp; STORAGE" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
       android:orientation="vertical" android:background="@drawable/panel_bg" android:padding="16dp">
