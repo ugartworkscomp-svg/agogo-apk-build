@@ -1,24 +1,50 @@
 package com.ugartworks.agogotts.app;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Typeface;
+import android.media.MediaPlayer;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.core.content.FileProvider;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
+    private static final String CLOUD_API = "https://agogotts-cloud-inference.onrender.com";
+    private final ExecutorService network = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
     private FrameLayout screenContainer;
     private TextView navStudio, navLibrary, navSettings;
-    private final SharedPreferences prefs() {
+    private File latestAudio;
+    private MediaPlayer player;
+    private String latestText = "";
+
+    private SharedPreferences prefs() {
         return getSharedPreferences("agogo_settings", MODE_PRIVATE);
     }
 
@@ -48,7 +74,6 @@ public class MainActivity extends Activity {
         studio.setLetterSpacing(0.16f);
         top.addView(studio);
         overlay.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
-
         LinearLayout center = new LinearLayout(this);
         center.setOrientation(LinearLayout.VERTICAL);
         center.setGravity(Gravity.CENTER);
@@ -65,18 +90,16 @@ public class MainActivity extends Activity {
         subtitle.setGravity(Gravity.CENTER);
         center.addView(subtitle);
         overlay.addView(center, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
-
         TextView credit = brandText("Designed & built by James Mlelemba", 11, R.color.text_secondary, false);
         credit.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams creditParams = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
         creditParams.setMargins(dp(20), 0, dp(20), dp(38));
         overlay.addView(credit, creditParams);
-
         addContentView(overlay, new ViewGroup.LayoutParams(-1, -1));
-        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+        main.postDelayed(() -> {
             ViewGroup parent = (ViewGroup) overlay.getParent();
             if (parent != null) parent.removeView(overlay);
-        }, 1800);
+        }, 1500);
     }
 
     private TextView brandText(String value, int size, int color, boolean bold) {
@@ -84,7 +107,8 @@ public class MainActivity extends Activity {
         t.setText(value);
         t.setTextSize(size);
         t.setTextColor(getColor(color));
-        t.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        t.setTypeface(android.graphics.Typeface.create("sans-serif", bold ?
+                android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
         return t;
     }
 
@@ -103,13 +127,15 @@ public class MainActivity extends Activity {
         navSettings.setTextColor(getColor(screen.equals("settings") ? R.color.accent : R.color.text_secondary));
         if (screen.equals("studio")) bindStudio(content);
         if (screen.equals("settings")) bindSettings(content);
+        if (screen.equals("library")) bindLibrary(content);
     }
 
     private void bindSettings(View root) {
         TextView mode = root.findViewById(R.id.settings_mode);
-        boolean online = prefs().getBoolean("online_mode", false);
+        boolean online = prefs().getBoolean("online_mode", true);
         String model = prefs().getString("online_model", "FP32");
-        mode.setText(online ? "Online · Render server · " + model : "Offline · INT8 model on this device");
+        mode.setText(online ? "Online · Render server · " + model :
+                "Offline · INT8 model on this device");
         Switch streaming = root.findViewById(R.id.streaming_switch);
         streaming.setChecked(prefs().getBoolean("streaming_enabled", false));
         streaming.setOnCheckedChangeListener((button, checked) ->
@@ -125,7 +151,12 @@ public class MainActivity extends Activity {
         TextView clear = root.findViewById(R.id.clear_text);
         TextView generate = root.findViewById(R.id.generate_button);
         View playback = root.findViewById(R.id.playback_panel);
-        final boolean[] onlineMode = {prefs().getBoolean("online_mode", false)};
+        TextView play = root.findViewById(R.id.play_button);
+        TextView save = root.findViewById(R.id.save_button);
+        TextView share = root.findViewById(R.id.share_button);
+        EditText input = root.findViewById(R.id.text_input);
+        TextView status = root.findViewById(R.id.generation_status);
+        final boolean[] onlineMode = {prefs().getBoolean("online_mode", true)};
         final String[] model = {prefs().getString("online_model", "FP32")};
         Runnable refresh = () -> {
             modelRow.setVisibility(onlineMode[0] ? View.VISIBLE : View.GONE);
@@ -133,14 +164,190 @@ public class MainActivity extends Activity {
             online.setTextColor(getColor(onlineMode[0] ? R.color.text_primary : R.color.text_secondary));
             fp32.setTextColor(getColor(model[0].equals("FP32") ? R.color.text_primary : R.color.text_secondary));
             int8.setTextColor(getColor(model[0].equals("INT8") ? R.color.text_primary : R.color.text_secondary));
-            prefs().edit().putBoolean("online_mode", onlineMode[0]).putString("online_model", model[0]).apply();
+            prefs().edit().putBoolean("online_mode", onlineMode[0])
+                    .putString("online_model", model[0]).apply();
         };
         offline.setOnClickListener(v -> { onlineMode[0] = false; refresh.run(); });
         online.setOnClickListener(v -> { onlineMode[0] = true; refresh.run(); });
         fp32.setOnClickListener(v -> { model[0] = "FP32"; refresh.run(); });
         int8.setOnClickListener(v -> { model[0] = "INT8"; refresh.run(); });
-        clear.setOnClickListener(v -> ((android.widget.EditText) root.findViewById(R.id.text_input)).setText(""));
-        generate.setOnClickListener(v -> playback.setVisibility(View.GONE));
+        clear.setOnClickListener(v -> input.setText(""));
+        generate.setOnClickListener(v -> {
+            String text = input.getText().toString().trim();
+            if (text.isEmpty()) { input.setError("Enter Chichewa text first"); return; }
+            if (!onlineMode[0]) {
+                status.setText("Offline INT8 inference is not connected yet. Switch to Online to generate speech.");
+                return;
+            }
+            requestSpeech(text, model[0], generate, status, playback);
+        });
+        play.setOnClickListener(v -> playLatest(status));
+        save.setOnClickListener(v -> saveLatest(status));
+        share.setOnClickListener(v -> shareLatest(status));
         refresh.run();
+        if (latestAudio != null && latestAudio.exists()) playback.setVisibility(View.VISIBLE);
+    }
+
+    private void requestSpeech(String text, String model, TextView generate,
+                               TextView status, View playback) {
+        generate.setEnabled(false);
+        generate.setText("Connecting…");
+        status.setText("Sending text to the agogoTTS cloud voice…");
+        playback.setVisibility(View.GONE);
+        network.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                URL url = new URL(CLOUD_API + "/v1/tts");
+                connection = (HttpURLConnection) url.openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(180000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                JSONObject body = new JSONObject();
+                body.put("text", text);
+                body.put("model", model.toLowerCase(java.util.Locale.ROOT));
+                body.put("tone_mode", "neural");
+                byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+                connection.setFixedLengthStreamingMode(payload.length);
+                try (OutputStream out = connection.getOutputStream()) { out.write(payload); }
+                int code = connection.getResponseCode();
+                if (code < 200 || code >= 300) {
+                    InputStream err = connection.getErrorStream();
+                    String detail = err == null ? "HTTP " + code : readText(err);
+                    throw new IllegalStateException(detail);
+                }
+                String type = connection.getContentType();
+                if (type == null || !type.toLowerCase(java.util.Locale.ROOT).contains("audio/wav"))
+                    throw new IllegalStateException("The server did not return a WAV audio file.");
+                File dir = new File(getFilesDir(), "recordings");
+                if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot create recordings folder.");
+                File target = new File(dir, "agogo-" + System.currentTimeMillis() + ".wav");
+                try (InputStream in = connection.getInputStream();
+                     FileOutputStream out = new FileOutputStream(target)) {
+                    byte[] buffer = new byte[16384]; int n;
+                    while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+                }
+                if (target.length() < 44) throw new IllegalStateException("The returned WAV file is empty or incomplete.");
+                latestAudio = target;
+                latestText = text;
+                main.post(() -> {
+                    generate.setEnabled(true);
+                    generate.setText("Generate speech");
+                    status.setText("Speech generated · " + formatBytes(target.length()));
+                    playback.setVisibility(View.VISIBLE);
+                    Toast.makeText(this, "Speech generated", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception e) {
+                String message = e.getMessage() == null ? "Unable to generate speech." : e.getMessage();
+                main.post(() -> {
+                    generate.setEnabled(true);
+                    generate.setText("Generate speech");
+                    status.setText("Generation failed: " + message);
+                });
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
+    }
+
+    private String readText(InputStream input) throws Exception {
+        try (InputStream in = input; ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] b = new byte[2048]; int n;
+            while ((n = in.read(b)) != -1) out.write(b, 0, n);
+            return out.toString("UTF-8");
+        }
+    }
+
+    private String formatBytes(long bytes) {
+        return String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1048576.0);
+    }
+
+    private void playLatest(TextView status) {
+        if (latestAudio == null || !latestAudio.exists()) {
+            status.setText("Generate speech before playing it.");
+            return;
+        }
+        try {
+            if (player != null) { player.release(); player = null; }
+            player = new MediaPlayer();
+            player.setDataSource(latestAudio.getAbsolutePath());
+            player.setOnPreparedListener(MediaPlayer::start);
+            player.setOnCompletionListener(p -> status.setText("Playback complete"));
+            player.setOnErrorListener((p, what, extra) -> {
+                status.setText("Could not play this recording.");
+                return true;
+            });
+            player.prepareAsync();
+            status.setText("Preparing playback…");
+        } catch (Exception e) {
+            status.setText("Playback failed: " + e.getMessage());
+        }
+    }
+
+    private void saveLatest(TextView status) {
+        if (latestAudio == null || !latestAudio.exists()) {
+            status.setText("Generate speech before saving it.");
+            return;
+        }
+        try {
+            android.content.ContentValues values = new android.content.ContentValues();
+            values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
+                    safeName(latestText) + ".wav");
+            values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "audio/wav");
+            if (android.os.Build.VERSION.SDK_INT >= 29)
+                values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
+                        android.os.Environment.DIRECTORY_MUSIC + "/agogoTTS");
+            Uri uri = getContentResolver().insert(
+                    android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values);
+            if (uri == null) throw new IllegalStateException("Android could not create the audio file.");
+            try (InputStream in = new java.io.FileInputStream(latestAudio);
+                 OutputStream out = getContentResolver().openOutputStream(uri)) {
+                byte[] b = new byte[16384]; int n;
+                while ((n = in.read(b)) != -1) out.write(b, 0, n);
+            }
+            status.setText("Saved to Music/agogoTTS");
+        } catch (Exception e) {
+            status.setText("Save failed: " + e.getMessage());
+        }
+    }
+
+    private String safeName(String text) {
+        String value = text == null ? "agogoTTS-audio" :
+                text.trim().replaceAll("[^\\p{L}\\p{N} -]", "").replaceAll("\\s+", " ");
+        if (value.length() > 48) value = value.substring(0, 48).trim();
+        return value.isEmpty() ? "agogoTTS-audio" : value;
+    }
+
+    private void shareLatest(TextView status) {
+        if (latestAudio == null || !latestAudio.exists()) {
+            status.setText("Generate speech before sharing it.");
+            return;
+        }
+        try {
+            Uri uri = FileProvider.getUriForFile(this,
+                    getPackageName() + ".files", latestAudio);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("audio/wav");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.putExtra(Intent.EXTRA_SUBJECT, "agogoTTS · Mawu a Chichewa");
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "Share Chichewa speech"));
+        } catch (Exception e) {
+            status.setText("Sharing failed: " + e.getMessage());
+        }
+    }
+
+    private void bindLibrary(View root) {
+        TextView empty = root.findViewById(R.id.library_empty);
+        if (latestAudio != null && latestAudio.exists())
+            empty.setText("Latest recording\n" + safeName(latestText) + "\n" +
+                    formatBytes(latestAudio.length()) + "\n\nOpen Studio to play, save or share it.");
+    }
+
+    @Override protected void onDestroy() {
+        if (player != null) { player.release(); player = null; }
+        network.shutdown();
+        super.onDestroy();
     }
 }
