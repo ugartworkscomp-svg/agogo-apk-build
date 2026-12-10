@@ -156,11 +156,11 @@ public final class OfflineTtsEngine {
     }
 
     public static boolean isModelReady(Context context) {
+        // VITS is required for every offline request. Neural G2P is optional:
+        // hardcoded tone mode does not need it and neural mode downloads it lazily.
         File modelDir = new File(context.getFilesDir(), "models");
-        File g2p = new File(modelDir, G2P_FILE);
         File vits = new File(modelDir, VITS_FILE);
-        return g2p.isFile() && g2p.length() == G2P_BYTES &&
-                vits.isFile() && vits.length() == VITS_BYTES;
+        return vits.isFile() && vits.length() == VITS_BYTES;
     }
 
     private static void ensureModel(File target, long expectedBytes,
