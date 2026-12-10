@@ -138,6 +138,23 @@ public class MainActivity extends Activity {
                 (OfflineTtsEngine.isModelReady(this) ?
                         "Offline · INT8 model ready on this device" :
                         "Offline · INT8 setup needs a one-time model download"));
+        TextView neural = root.findViewById(R.id.tone_neural);
+        TextView hardcoded = root.findViewById(R.id.tone_hardcoded);
+        Runnable refreshTone = () -> {
+            boolean useNeural = prefs().getString("tone_mode", "neural").equals("neural");
+            neural.setTextColor(getColor(useNeural ? R.color.text_primary : R.color.text_secondary));
+            hardcoded.setTextColor(getColor(useNeural ? R.color.text_secondary : R.color.text_primary));
+        };
+        neural.setOnClickListener(v -> {
+            prefs().edit().putString("tone_mode", "neural").apply();
+            refreshTone.run();
+        });
+        hardcoded.setOnClickListener(v -> {
+            prefs().edit().putString("tone_mode", "hardcoded").apply();
+            refreshTone.run();
+        });
+        refreshTone.run();
+
         Switch streaming = root.findViewById(R.id.streaming_switch);
         streaming.setEnabled(online);
         streaming.setChecked(online && prefs().getBoolean("streaming_enabled", false));
@@ -204,7 +221,7 @@ public class MainActivity extends Activity {
             if (!dir.exists()) dir.mkdirs();
             File target = new File(dir, safeName(text) + "-" + System.currentTimeMillis() + ".wav");
             try {
-                OfflineTtsEngine.generate(this, text, target,
+                OfflineTtsEngine.generate(this, text, target,\n                        prefs().getString("tone_mode", "neural"),
                         message -> main.post(() -> status.setText(message)));
                 if (!target.exists() || target.length() < 44)
                     throw new IllegalStateException("The offline engine did not produce a valid WAV file.");
@@ -255,7 +272,7 @@ public class MainActivity extends Activity {
                 JSONObject body = new JSONObject();
                 body.put("text", text);
                 body.put("model", model.toLowerCase(java.util.Locale.ROOT));
-                body.put("tone_mode", "neural");
+                body.put("tone_mode", prefs().getString("tone_mode", "neural"));
                 byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
                 connection.setFixedLengthStreamingMode(payload.length);
                 try (OutputStream out = connection.getOutputStream()) { out.write(payload); }
