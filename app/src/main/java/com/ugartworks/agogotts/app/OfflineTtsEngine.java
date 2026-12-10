@@ -149,6 +149,14 @@ public final class OfflineTtsEngine {
         }
     }
 
+    public static boolean isModelReady(Context context) {
+        File modelDir = new File(context.getFilesDir(), "models");
+        File g2p = new File(modelDir, G2P_FILE);
+        File vits = new File(modelDir, VITS_FILE);
+        return g2p.isFile() && g2p.length() == G2P_BYTES &&
+                vits.isFile() && vits.length() == VITS_BYTES;
+    }
+
     private static void ensureModel(File target, long expectedBytes,
                                     ProgressListener progress) throws Exception {
         if (target.exists() && target.length() == expectedBytes) return;
