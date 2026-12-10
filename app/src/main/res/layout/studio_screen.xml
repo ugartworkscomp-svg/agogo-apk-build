@@ -19,9 +19,12 @@
    <TextView android:id="@+id/model_int8" android:layout_width="wrap_content" android:layout_height="34dp" android:layout_marginStart="8dp" android:gravity="center" android:paddingStart="12dp" android:paddingEnd="12dp" android:background="@drawable/button_secondary_bg" android:text="INT8" android:textColor="@color/text_secondary" android:textSize="12sp"/>
   </LinearLayout>
   <TextView android:id="@+id/generate_button" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="18dp" android:background="@drawable/button_primary_bg" android:gravity="center" android:text="Generate speech" android:textColor="@color/ink" android:textSize="14sp" android:textStyle="bold"/>
+  <TextView android:id="@+id/generation_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Ready" android:textColor="@color/text_secondary" android:textSize="12sp"/>
   <LinearLayout android:id="@+id/playback_panel" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:padding="14dp" android:background="@drawable/panel_bg" android:gravity="center_vertical" android:orientation="horizontal" android:visibility="gone">
    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Generated audio" android:textColor="@color/text_primary" android:textSize="13sp"/>
-   <TextView android:id="@+id/play_button" android:layout_width="44dp" android:layout_height="40dp" android:gravity="center" android:text="▶" android:textColor="@color/accent" android:textSize="20sp"/>
+   <TextView android:id="@+id/play_button" android:layout_width="40dp" android:layout_height="40dp" android:gravity="center" android:text="▶" android:textColor="@color/accent" android:textSize="20sp"/>
+   <TextView android:id="@+id/save_button" android:layout_width="44dp" android:layout_height="40dp" android:gravity="center" android:text="Save" android:textColor="@color/text_primary" android:textSize="11sp"/>
+   <TextView android:id="@+id/share_button" android:layout_width="48dp" android:layout_height="40dp" android:gravity="center" android:text="Share" android:textColor="@color/text_primary" android:textSize="11sp"/>
   </LinearLayout>
  </LinearLayout>
 </ScrollView>
