@@ -78,7 +78,7 @@ public class MainActivity extends Activity {
         center.setOrientation(LinearLayout.VERTICAL);
         center.setGravity(Gravity.CENTER);
         ImageView bee = new ImageView(this);
-        bee.setImageResource(R.drawable.ic_launcher_bee);
+        bee.setImageResource(R.drawable.ic_launcher_original);
         bee.setScaleType(ImageView.ScaleType.FIT_CENTER);
         center.addView(bee, new LinearLayout.LayoutParams(dp(104), dp(104)));
         TextView name = brandText("agogoTTS", 32, R.color.text_primary, true);
