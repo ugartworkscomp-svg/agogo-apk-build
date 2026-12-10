@@ -221,7 +221,8 @@ public class MainActivity extends Activity {
             if (!dir.exists()) dir.mkdirs();
             File target = new File(dir, safeName(text) + "-" + System.currentTimeMillis() + ".wav");
             try {
-                OfflineTtsEngine.generate(this, text, target,\n                        prefs().getString("tone_mode", "neural"),
+                OfflineTtsEngine.generate(this, text, target,
+                        prefs().getString("tone_mode", "neural"),
                         message -> main.post(() -> status.setText(message)));
                 if (!target.exists() || target.length() < 44)
                     throw new IllegalStateException("The offline engine did not produce a valid WAV file.");
