@@ -43,7 +43,7 @@ public final class OfflineTtsEngine {
         Arrays.fill(PHONEME_IDS, -1);
         PHONEME_IDS['_'] = 0; PHONEME_IDS['^'] = 1; PHONEME_IDS['$'] = 2;
         PHONEME_IDS[' '] = 3; PHONEME_IDS['1'] = 4;
-        String phonemes = "abcdefghijklmnoprstuvwxyz";
+        String phonemes = "abcdefghijklmnoprstuvwyz";
         int id = 5;
         for (int i = 0; i < phonemes.length(); i++) {
             char c = phonemes.charAt(i);
