@@ -158,7 +158,8 @@ public class MainActivity extends Activity {
         TextView save = root.findViewById(R.id.save_button);
         TextView share = root.findViewById(R.id.share_button);
         EditText input = root.findViewById(R.id.text_input);
-        TextView status = root.findViewById(R.id.generation_status);\n        GraphiteOrbView orb = root.findViewById(R.id.graphite_orb);
+        TextView status = root.findViewById(R.id.generation_status);
+        GraphiteOrbView orb = root.findViewById(R.id.graphite_orb);
         final boolean[] onlineMode = {prefs().getBoolean("online_mode", true)};
         final String[] model = {prefs().getString("online_model", "FP32")};
         Runnable refresh = () -> {
@@ -192,8 +193,9 @@ public class MainActivity extends Activity {
     }
 
     private void requestOfflineSpeech(String text, TextView generate,
-                                      TextView status, View playback) {
+                                      TextView status, View playback, GraphiteOrbView orb) {
         generate.setEnabled(false);
+        orb.setGenerating(true);
         generate.setText("Preparing offline voice…");
         status.setText("Checking local Chichewa models…");
         playback.setVisibility(View.GONE);
@@ -210,6 +212,7 @@ public class MainActivity extends Activity {
                 latestText = text;
                 main.post(() -> {
                     generate.setEnabled(true);
+                    orb.setGenerating(false);
                     generate.setText("Generate speech");
                     status.setText("Offline speech generated · " + formatBytes(target.length()));
                     playback.setVisibility(View.VISIBLE);
@@ -219,6 +222,7 @@ public class MainActivity extends Activity {
                 String message = e.getMessage() == null ? "Offline generation failed." : e.getMessage();
                 main.post(() -> {
                     generate.setEnabled(true);
+                    orb.setGenerating(false);
                     generate.setText("Generate speech");
                     status.setText("Offline generation failed: " + message);
                 });
@@ -228,9 +232,10 @@ public class MainActivity extends Activity {
     }
 
     private void requestSpeech(String text, String model, TextView generate,
-                               TextView status, View playback) {
+                               TextView status, View playback, GraphiteOrbView orb) {
         boolean streaming = prefs().getBoolean("streaming_enabled", false);
         generate.setEnabled(false);
+        orb.setGenerating(true);
         generate.setText(streaming ? "Streaming…" : "Connecting…");
         status.setText(streaming ? "Connecting to the live Chichewa voice…" :
                 "Sending text to the agogoTTS cloud voice…");
@@ -338,6 +343,8 @@ public class MainActivity extends Activity {
                 latestText = text;
                 main.post(() -> {
                     generate.setEnabled(true);
+                    orb.setGenerating(false);
+                    orb.setSpeakingAmplitude(0f);
                     generate.setText("Generate speech");
                     status.setText((streaming ? "Stream complete" : "Speech generated") +
                             " · " + formatBytes(target.length()));
@@ -349,6 +356,8 @@ public class MainActivity extends Activity {
                 String message = e.getMessage() == null ? "Unable to generate speech." : e.getMessage();
                 main.post(() -> {
                     generate.setEnabled(true);
+                    orb.setGenerating(false);
+                    orb.setSpeakingAmplitude(0f);
                     generate.setText("Generate speech");
                     status.setText("Generation failed: " + message);
                 });
@@ -400,20 +409,18 @@ public class MainActivity extends Activity {
         playFile(latestAudio, status, orb);
     }
 
-    private void playFile(File file) {
-        playFile(file, null);
-    }
-
-    private void playFile(File file, TextView status) {
+    private void playFile(File file, TextView status, GraphiteOrbView orb) {
         try {
             if (player != null) { player.release(); player = null; }
             player = new MediaPlayer();
             player.setDataSource(file.getAbsolutePath());
             player.setOnPreparedListener(p -> { p.start(); if (orb != null) orb.setSpeakingAmplitude(0.3f); });
             player.setOnCompletionListener(p -> {
+                if (orb != null) orb.setSpeakingAmplitude(0f);
                 if (status != null) status.setText("Playback complete");
             });
             player.setOnErrorListener((p, what, extra) -> {
+                if (orb != null) orb.setSpeakingAmplitude(0f);
                 if (status != null) status.setText("Could not play this recording.");
                 return true;
             });
