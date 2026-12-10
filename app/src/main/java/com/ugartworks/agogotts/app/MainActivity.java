@@ -261,7 +261,7 @@ public class MainActivity extends Activity {
                 }
                 File dir = new File(getFilesDir(), "recordings");
                 if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Cannot create recordings folder.");
-                File target = new File(dir, "agogo-" + System.currentTimeMillis() + ".wav");
+                File target = new File(dir, safeName(text) + "-" + System.currentTimeMillis() + ".wav");
                 if (streaming) {
                     int sampleRate = connection.getHeaderFieldInt("X-Sample-Rate", 22050);
                     rawPcm = File.createTempFile("agogo-stream-", ".pcm", getCacheDir());
