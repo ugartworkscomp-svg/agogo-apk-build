@@ -16,7 +16,7 @@
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Streaming generation"
         android:textColor="@color/text_primary" android:textSize="14sp"/>
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp"
-        android:text="Play generated speech as it becomes available. Availability depends on the selected inference service."
+        android:text="Live PCM playback is available in Online mode. Complete WAV audio is saved to your Library."
         android:textColor="@color/text_secondary" android:textSize="12sp"/>
     <Switch android:id="@+id/streaming_switch" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="10dp" android:text="Enable streaming" android:textColor="@color/text_primary"/>
