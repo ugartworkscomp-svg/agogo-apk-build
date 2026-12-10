@@ -90,15 +90,16 @@ public final class OfflineTtsEngine {
                      OnnxTensor inputLengths = OnnxTensor.createTensor(sharedEnvironment,
                             LongBuffer.wrap(lengths), new long[]{1});
                      OnnxTensor scaleTensor = OnnxTensor.createTensor(sharedEnvironment,
-                            FloatBuffer.wrap(scales), new long[]{3});
-                     OrtSession.Result result = sharedVitsSession.run(new java.util.HashMap<String, OnnxTensor>() {{
-                         put("input", input);
-                         put("input_lengths", inputLengths);
-                         put("scales", scaleTensor);
-                     }})) {
+                            FloatBuffer.wrap(scales), new long[]{3})) {
+                    java.util.Map<String, OnnxTensor> feeds = new java.util.HashMap<>();
+                    feeds.put("input", input);
+                    feeds.put("input_lengths", inputLengths);
+                    feeds.put("scales", scaleTensor);
+                    try (OrtSession.Result result = sharedVitsSession.run(feeds)) {
                     List<Float> sentenceAudio = new ArrayList<>();
                     flattenFloats(result.get(0).getValue(), sentenceAudio);
                     appendNormalizedWithFade(pcmOut, sentenceAudio);
+                    }
                 }
                 pcmOut.write(new byte[(int) (SAMPLE_RATE * 0.4) * 2]);
                 completed++;
