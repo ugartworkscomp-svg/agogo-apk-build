@@ -158,7 +158,7 @@ public class MainActivity extends Activity {
         TextView save = root.findViewById(R.id.save_button);
         TextView share = root.findViewById(R.id.share_button);
         EditText input = root.findViewById(R.id.text_input);
-        TextView status = root.findViewById(R.id.generation_status);
+        TextView status = root.findViewById(R.id.generation_status);\n        GraphiteOrbView orb = root.findViewById(R.id.graphite_orb);
         final boolean[] onlineMode = {prefs().getBoolean("online_mode", true)};
         final String[] model = {prefs().getString("online_model", "FP32")};
         Runnable refresh = () -> {
@@ -179,12 +179,12 @@ public class MainActivity extends Activity {
             String text = input.getText().toString().trim();
             if (text.isEmpty()) { input.setError("Enter Chichewa text first"); return; }
             if (!onlineMode[0]) {
-                requestOfflineSpeech(text, generate, status, playback);
+                requestOfflineSpeech(text, generate, status, playback, orb);
                 return;
             }
-            requestSpeech(text, model[0], generate, status, playback);
+            requestSpeech(text, model[0], generate, status, playback, orb);
         });
-        play.setOnClickListener(v -> playLatest(status));
+        play.setOnClickListener(v -> playLatest(status, orb));
         save.setOnClickListener(v -> saveLatest(status));
         share.setOnClickListener(v -> shareLatest(status));
         refresh.run();
@@ -302,7 +302,7 @@ public class MainActivity extends Activity {
                                         .setBufferSizeInBytes(bufferSize)
                                         .setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
                                 liveTrack.play();
-                                main.post(() -> status.setText("Streaming speech · playing as it arrives…"));
+                                main.post(() -> { status.setText("Streaming speech · playing as it arrives…"); orb.setSpeakingAmplitude(0.28f); });
                             }
                             int written = 0;
                             while (written < n) {
@@ -392,12 +392,12 @@ public class MainActivity extends Activity {
         return String.format(java.util.Locale.ROOT, "%.1f MB", bytes / 1048576.0);
     }
 
-    private void playLatest(TextView status) {
+    private void playLatest(TextView status, GraphiteOrbView orb) {
         if (latestAudio == null || !latestAudio.exists()) {
             status.setText("Generate speech before playing it.");
             return;
         }
-        playFile(latestAudio, status);
+        playFile(latestAudio, status, orb);
     }
 
     private void playFile(File file) {
@@ -409,7 +409,7 @@ public class MainActivity extends Activity {
             if (player != null) { player.release(); player = null; }
             player = new MediaPlayer();
             player.setDataSource(file.getAbsolutePath());
-            player.setOnPreparedListener(MediaPlayer::start);
+            player.setOnPreparedListener(p -> { p.start(); if (orb != null) orb.setSpeakingAmplitude(0.3f); });
             player.setOnCompletionListener(p -> {
                 if (status != null) status.setText("Playback complete");
             });
