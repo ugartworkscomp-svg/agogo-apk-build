@@ -202,7 +202,7 @@ public final class OfflineTtsEngine {
         }
         try (OnnxTensor input = OnnxTensor.createTensor(environment,
                     LongBuffer.wrap(chars), new long[]{1, chars.length});
-             OrtSession.Result result = g2p.run(Map.of("input", input))) {
+             OrtSession.Result result = g2p.run(java.util.Collections.singletonMap("input", input))) {
             Object output = result.get(0).getValue();
             float[][] logits = firstMatrix(output);
             StringBuilder toned = new StringBuilder();
