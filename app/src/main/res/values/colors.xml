@@ -1,14 +1,14 @@
 <resources>
-    <color name="canvas">#0D0E10</color>
-    <color name="surface">#17181B</color>
-    <color name="surface_raised">#202125</color>
-    <color name="graphite">#A9A69F</color>
-    <color name="accent">#F0EDE5</color>
-    <color name="text_primary">#F0EDE5</color>
-    <color name="text_secondary">#96938D</color>
-    <color name="line">#303136</color>
-    <color name="ink">#17181B</color>
+    <color name="canvas">#151A27</color>
+    <color name="surface">#1C2333</color>
+    <color name="surface_raised">#252D40</color>
+    <color name="graphite">#A7AEBE</color>
+    <color name="accent">#F3F0E8</color>
+    <color name="text_primary">#F3F0E8</color>
+    <color name="text_secondary">#D0C9B9</color>
+    <color name="line">#30394D</color>
+    <color name="ink">#1C2333</color>
     <color name="ready">#78927B</color>
-    <color name="bee_indigo">#2C3A67</color>
-    <color name="bee_ochre">#C8943E</color>
+    <color name="bee_indigo">#AEBDF2</color>
+    <color name="bee_ochre">#E0B96B</color>
 </resources>
