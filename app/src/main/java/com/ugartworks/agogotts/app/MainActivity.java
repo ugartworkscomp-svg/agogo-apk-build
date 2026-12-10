@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
             String text = input.getText().toString().trim();
             if (text.isEmpty()) { input.setError("Enter Chichewa text first"); return; }
             if (!onlineMode[0]) {
-                status.setText("Offline INT8 inference is not connected yet. Switch to Online to generate speech.");
+                requestOfflineSpeech(text, generate, status, playback);
                 return;
             }
             requestSpeech(text, model[0], generate, status, playback);
@@ -186,6 +186,42 @@ public class MainActivity extends Activity {
         share.setOnClickListener(v -> shareLatest(status));
         refresh.run();
         if (latestAudio != null && latestAudio.exists()) playback.setVisibility(View.VISIBLE);
+    }
+
+    private void requestOfflineSpeech(String text, TextView generate,
+                                      TextView status, View playback) {
+        generate.setEnabled(false);
+        generate.setText("Preparing offline voice…");
+        status.setText("Checking local Chichewa models…");
+        playback.setVisibility(View.GONE);
+        network.execute(() -> {
+            File dir = new File(getFilesDir(), "recordings");
+            if (!dir.exists()) dir.mkdirs();
+            File target = new File(dir, "agogo-" + System.currentTimeMillis() + ".wav");
+            try {
+                OfflineTtsEngine.generate(this, text, target,
+                        message -> main.post(() -> status.setText(message)));
+                if (!target.exists() || target.length() < 44)
+                    throw new IllegalStateException("The offline engine did not produce a valid WAV file.");
+                latestAudio = target;
+                latestText = text;
+                main.post(() -> {
+                    generate.setEnabled(true);
+                    generate.setText("Generate speech");
+                    status.setText("Offline speech generated · " + formatBytes(target.length()));
+                    playback.setVisibility(View.VISIBLE);
+                    Toast.makeText(this, "Generated on this device", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception e) {
+                String message = e.getMessage() == null ? "Offline generation failed." : e.getMessage();
+                main.post(() -> {
+                    generate.setEnabled(true);
+                    generate.setText("Generate speech");
+                    status.setText("Offline generation failed: " + message);
+                });
+                if (target.exists()) target.delete();
+            }
+        });
     }
 
     private void requestSpeech(String text, String model, TextView generate,
