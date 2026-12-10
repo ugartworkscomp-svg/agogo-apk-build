@@ -268,20 +268,31 @@ public class MainActivity extends Activity {
             status.setText("Generate speech before playing it.");
             return;
         }
+        playFile(latestAudio, status);
+    }
+
+    private void playFile(File file) {
+        playFile(file, null);
+    }
+
+    private void playFile(File file, TextView status) {
         try {
             if (player != null) { player.release(); player = null; }
             player = new MediaPlayer();
-            player.setDataSource(latestAudio.getAbsolutePath());
+            player.setDataSource(file.getAbsolutePath());
             player.setOnPreparedListener(MediaPlayer::start);
-            player.setOnCompletionListener(p -> status.setText("Playback complete"));
+            player.setOnCompletionListener(p -> {
+                if (status != null) status.setText("Playback complete");
+            });
             player.setOnErrorListener((p, what, extra) -> {
-                status.setText("Could not play this recording.");
+                if (status != null) status.setText("Could not play this recording.");
                 return true;
             });
             player.prepareAsync();
-            status.setText("Preparing playback…");
+            if (status != null) status.setText("Preparing playback…");
         } catch (Exception e) {
-            status.setText("Playback failed: " + e.getMessage());
+            if (status != null) status.setText("Playback failed: " + e.getMessage());
+            else Toast.makeText(this, "Playback failed", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -339,10 +350,48 @@ public class MainActivity extends Activity {
     }
 
     private void bindLibrary(View root) {
+        EditText search = root.findViewById(R.id.library_search);
+        LinearLayout list = root.findViewById(R.id.library_list);
         TextView empty = root.findViewById(R.id.library_empty);
-        if (latestAudio != null && latestAudio.exists())
-            empty.setText("Latest recording\n" + safeName(latestText) + "\n" +
-                    formatBytes(latestAudio.length()) + "\n\nOpen Studio to play, save or share it.");
+        Runnable render = () -> {
+            list.removeAllViews();
+            File folder = new File(getFilesDir(), "recordings");
+            File[] files = folder.listFiles((dir, name) -> name.toLowerCase(java.util.Locale.ROOT).endsWith(".wav"));
+            if (files == null) files = new File[0];
+            java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+            String query = search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+            int shown = 0;
+            for (File file : files) {
+                String name = file.getName().replaceFirst("(?i)\\.wav$", "");
+                if (!query.isEmpty() && !name.toLowerCase(java.util.Locale.ROOT).contains(query)) continue;
+                TextView item = new TextView(this);
+                item.setText(name + "\n" + formatBytes(file.length()) + " · " +
+                        android.text.format.DateFormat.format("dd MMM, HH:mm", file.lastModified()));
+                item.setTextColor(getColor(R.color.text_primary));
+                item.setTextSize(13);
+                item.setPadding(dp(15), dp(15), dp(15), dp(15));
+                item.setBackgroundResource(R.drawable.panel_bg);
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+                params.bottomMargin = dp(9);
+                list.addView(item, params);
+                item.setOnClickListener(v -> {
+                    latestAudio = file;
+                    latestText = name;
+                    playFile(file);
+                    Toast.makeText(this, "Playing " + name, Toast.LENGTH_SHORT).show();
+                });
+                shown++;
+            }
+            empty.setVisibility(shown == 0 ? View.VISIBLE : View.GONE);
+            if (shown == 0) empty.setText(query.isEmpty() ?
+                    "Your generated audio will appear here." : "No recordings match that search.");
+        };
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { render.run(); }
+            @Override public void afterTextChanged(android.text.Editable s) {}
+        });
+        render.run();
     }
 
     @Override protected void onDestroy() {
