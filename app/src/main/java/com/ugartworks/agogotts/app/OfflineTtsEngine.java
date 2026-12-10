@@ -10,7 +10,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStream;
+import java.io.InputStream;\nimport java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.ByteBuffer;
@@ -37,7 +37,7 @@ public final class OfflineTtsEngine {
     private static final int SAMPLE_RATE = 22050;
     private static final String G2P_CHARS = "abcdefghijklmnoprstuvwyz";
     private static final Pattern SENTENCE_SPLIT = Pattern.compile("(?<=[.!?])\\\\s+");
-    private static final int[] PHONEME_IDS = new int[128];
+    private static final int[] PHONEME_IDS = new int[128];\n    private static OrtEnvironment sharedEnvironment;\n    private static OrtSession sharedG2pSession;\n    private static OrtSession sharedVitsSession;
 
     static {
         Arrays.fill(PHONEME_IDS, -1);
@@ -53,8 +53,8 @@ public final class OfflineTtsEngine {
 
     private OfflineTtsEngine() {}
 
-    public static void generate(Context context, String text, File output,
-                                ProgressListener progress) throws Exception {
+    public static synchronized void generate(Context context, String text, File output,
+                                              ProgressListener progress) throws Exception {
         File modelDir = new File(context.getFilesDir(), "models");
         if (!modelDir.exists() && !modelDir.mkdirs())
             throw new IllegalStateException("Cannot create the offline model folder.");
@@ -63,16 +63,11 @@ public final class OfflineTtsEngine {
 
         ensureModel(g2pFile, G2P_BYTES, progress);
         ensureModel(vitsFile, VITS_BYTES, progress);
-        report(progress, "Loading Chichewa pronunciation and INT8 voice models…");
+        ensureSessions(g2pFile, vitsFile, progress);
 
-        OrtEnvironment environment = OrtEnvironment.getEnvironment();
-        OrtSession.SessionOptions options = new OrtSession.SessionOptions();
-        options.setIntraOpNumThreads(2);
-        options.setInterOpNumThreads(1);
-        try (OrtSession g2p = environment.createSession(g2pFile.getAbsolutePath(), options);
-             OrtSession vits = environment.createSession(vitsFile.getAbsolutePath(), options)) {
+        File pcmFile = new File(output.getParentFile(), output.getName() + ".pcm");
+        try (FileOutputStream pcmOut = new FileOutputStream(pcmFile)) {
             report(progress, "Preparing Chichewa pronunciation…");
-            List<Float> samples = new ArrayList<>();
             String normalized = text.toLowerCase(Locale.ROOT).trim();
             String[] sentences = SENTENCE_SPLIT.split(normalized);
             int completed = 0;
@@ -82,7 +77,7 @@ public final class OfflineTtsEngine {
                 String[] words = sentence.trim().split("\\\\s+");
                 for (String word : words) {
                     if (toned.length() > 0) toned.append(' ');
-                    toned.append(getTones(word, g2p, environment));
+                    toned.append(getTones(word, sharedG2pSession, sharedEnvironment));
                 }
                 int[] ids = encodePhonemes(toned.toString());
                 long[] longIds = new long[ids.length];
@@ -90,27 +85,63 @@ public final class OfflineTtsEngine {
                 long[] lengths = new long[]{ids.length};
                 float[] scales = new float[]{0.6f, 1.15f, 0.8f};
 
-                try (OnnxTensor input = OnnxTensor.createTensor(environment,
+                try (OnnxTensor input = OnnxTensor.createTensor(sharedEnvironment,
                             LongBuffer.wrap(longIds), new long[]{1, longIds.length});
-                     OnnxTensor inputLengths = OnnxTensor.createTensor(environment,
+                     OnnxTensor inputLengths = OnnxTensor.createTensor(sharedEnvironment,
                             LongBuffer.wrap(lengths), new long[]{1});
-                     OnnxTensor scaleTensor = OnnxTensor.createTensor(environment,
+                     OnnxTensor scaleTensor = OnnxTensor.createTensor(sharedEnvironment,
                             FloatBuffer.wrap(scales), new long[]{3});
-                     OrtSession.Result result = vits.run(Map.of(
-                            "input", input, "input_lengths", inputLengths, "scales", scaleTensor))) {
-                    Object value = result.get(0).getValue();
+                     OrtSession.Result result = sharedVitsSession.run(new java.util.HashMap<String, OnnxTensor>() {{
+                         put("input", input);
+                         put("input_lengths", inputLengths);
+                         put("scales", scaleTensor);
+                     }})) {
                     List<Float> sentenceAudio = new ArrayList<>();
-                    flattenFloats(value, sentenceAudio);
-                    appendNormalizedWithFade(samples, sentenceAudio);
+                    flattenFloats(result.get(0).getValue(), sentenceAudio);
+                    appendNormalizedWithFade(pcmOut, sentenceAudio);
                 }
-                int silence = (int) (SAMPLE_RATE * 0.4);
-                for (int i = 0; i < silence; i++) samples.add(0f);
+                pcmOut.write(new byte[(int) (SAMPLE_RATE * 0.4) * 2]);
                 completed++;
                 report(progress, "Generating offline speech… " + completed + "/" + sentences.length);
             }
-            if (samples.isEmpty()) throw new IllegalStateException("No speech audio was produced.");
-            report(progress, "Writing WAV recording…");
-            writeWav(samples, output);
+            pcmOut.flush();
+            pcmOut.getFD().sync();
+        } catch (Exception e) {
+            pcmFile.delete();
+            throw e;
+        }
+        if (pcmFile.length() == 0) {
+            pcmFile.delete();
+            throw new IllegalStateException("No speech audio was produced.");
+        }
+        report(progress, "Writing WAV recording…");
+        try {
+            writeWav(pcmFile, output);
+        } finally {
+            pcmFile.delete();
+        }
+    }
+
+    private static synchronized void ensureSessions(File g2pFile, File vitsFile,
+                                                     ProgressListener progress) throws Exception {
+        if (sharedG2pSession != null && sharedVitsSession != null) return;
+        report(progress, "Loading Chichewa pronunciation and INT8 voice models…");
+        OrtEnvironment env = OrtEnvironment.getEnvironment();
+        OrtSession.SessionOptions options = new OrtSession.SessionOptions();
+        options.setIntraOpNumThreads(2);
+        options.setInterOpNumThreads(1);
+        OrtSession g2p = null;
+        OrtSession vits = null;
+        try {
+            g2p = env.createSession(g2pFile.getAbsolutePath(), options);
+            vits = env.createSession(vitsFile.getAbsolutePath(), options);
+            sharedEnvironment = env;
+            sharedG2pSession = g2p;
+            sharedVitsSession = vits;
+        } catch (Exception e) {
+            if (g2p != null) g2p.close();
+            if (vits != null) vits.close();
+            throw e;
         } finally {
             options.close();
         }
@@ -230,11 +261,14 @@ public final class OfflineTtsEngine {
         throw new IllegalStateException("Unexpected VITS output tensor.");
     }
 
-    private static void appendNormalizedWithFade(List<Float> target, List<Float> audio) {
+    private static void appendNormalizedWithFade(OutputStream target,
+                                                 List<Float> audio) throws Exception {
         float peak = 0f;
         for (float f : audio) peak = Math.max(peak, Math.abs(f));
         float gain = peak > 0f ? 0.95f / peak : 1f;
         int fade = (int) (SAMPLE_RATE * 0.08);
+        byte[] buffer = new byte[8192];
+        int offset = 0;
         for (int i = 0; i < audio.size(); i++) {
             float envelope = 1f;
             if (audio.size() > fade * 2) {
@@ -242,14 +276,22 @@ public final class OfflineTtsEngine {
                 else if (i >= audio.size() - fade)
                     envelope = (float) (audio.size() - 1 - i) / fade;
             }
-            target.add(Math.max(-1f, Math.min(1f, audio.get(i) * gain * envelope)));
+            float sample = Math.max(-1f, Math.min(1f, audio.get(i) * gain * envelope));
+            short value = (short) Math.round(sample * 32767f);
+            buffer[offset++] = (byte) (value & 0xff);
+            buffer[offset++] = (byte) ((value >> 8) & 0xff);
+            if (offset == buffer.length) {
+                target.write(buffer, 0, offset);
+                offset = 0;
+            }
         }
+        if (offset > 0) target.write(buffer, 0, offset);
     }
 
-    private static void writeWav(List<Float> samples, File output) throws Exception {
-        long dataBytes = (long) samples.size() * 2L;
-        try (FileOutputStream stream = new FileOutputStream(output);
-             DataOutputStream out = new DataOutputStream(stream)) {
+    private static void writeWav(File pcm, File output) throws Exception {
+        long dataBytes = pcm.length();
+        try (InputStream in = new java.io.FileInputStream(pcm);
+             FileOutputStream stream = new FileOutputStream(output)) {
             ByteBuffer header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
             header.put(new byte[]{'R','I','F','F'}).putInt((int) (36 + dataBytes));
             header.put(new byte[]{'W','A','V','E'}).put(new byte[]{'f','m','t',' '});
@@ -257,17 +299,10 @@ public final class OfflineTtsEngine {
             header.putInt(SAMPLE_RATE).putInt(SAMPLE_RATE * 2);
             header.putShort((short) 2).putShort((short) 16);
             header.put(new byte[]{'d','a','t','a'}).putInt((int) dataBytes);
-            out.write(header.array());
-            byte[] pcm = new byte[8192];
-            int offset = 0;
-            for (float sample : samples) {
-                short value = (short) Math.round(sample * 32767f);
-                pcm[offset++] = (byte) (value & 0xff);
-                pcm[offset++] = (byte) ((value >> 8) & 0xff);
-                if (offset == pcm.length) { out.write(pcm, 0, offset); offset = 0; }
-            }
-            if (offset > 0) out.write(pcm, 0, offset);
-            out.flush();
+            stream.write(header.array());
+            byte[] buffer = new byte[16384]; int n;
+            while ((n = in.read(buffer)) != -1) stream.write(buffer, 0, n);
+            stream.flush();
             stream.getFD().sync();
         }
     }
