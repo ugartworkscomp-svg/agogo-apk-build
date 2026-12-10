@@ -10,7 +10,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
-import java.io.InputStream;\nimport java.io.OutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.ByteBuffer;
@@ -37,7 +38,10 @@ public final class OfflineTtsEngine {
     private static final int SAMPLE_RATE = 22050;
     private static final String G2P_CHARS = "abcdefghijklmnoprstuvwyz";
     private static final Pattern SENTENCE_SPLIT = Pattern.compile("(?<=[.!?])\\\\s+");
-    private static final int[] PHONEME_IDS = new int[128];\n    private static OrtEnvironment sharedEnvironment;\n    private static OrtSession sharedG2pSession;\n    private static OrtSession sharedVitsSession;
+    private static final int[] PHONEME_IDS = new int[128];
+    private static OrtEnvironment sharedEnvironment;
+    private static OrtSession sharedG2pSession;
+    private static OrtSession sharedVitsSession;
 
     static {
         Arrays.fill(PHONEME_IDS, -1);
