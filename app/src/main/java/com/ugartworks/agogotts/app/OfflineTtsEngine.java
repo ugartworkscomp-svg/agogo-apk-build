@@ -55,7 +55,7 @@ public final class OfflineTtsEngine {
     private OfflineTtsEngine() {}
 
     public static synchronized void generate(Context context, String text, File output,
-                                              ProgressListener progress) throws Exception {
+                                              String toneMode, ProgressListener progress) throws Exception {
         File modelDir = new File(context.getFilesDir(), "models");
         if (!modelDir.exists() && !modelDir.mkdirs())
             throw new IllegalStateException("Cannot create the offline model folder.");
@@ -78,7 +78,9 @@ public final class OfflineTtsEngine {
                 String[] words = sentence.trim().split("\\s+");
                 for (String word : words) {
                     if (toned.length() > 0) toned.append(' ');
-                    toned.append(getTones(word, sharedG2pSession, sharedEnvironment));
+                    toned.append("hardcoded".equals(toneMode) ?
+                            getHardcodedTones(word) :
+                            getTones(word, sharedG2pSession, sharedEnvironment));
                 }
                 int[] ids = encodePhonemes(toned.toString());
                 long[] longIds = new long[ids.length];
@@ -227,6 +229,17 @@ public final class OfflineTtsEngine {
             if (count < clean.length()) toned.append(clean.substring(count));
             return toned.toString();
         }
+    }
+
+    private static String getHardcodedTones(String word) {
+        String clean = word.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
+        StringBuilder toned = new StringBuilder();
+        for (int i = 0; i < clean.length(); i++) {
+            char ch = clean.charAt(i);
+            toned.append(ch);
+            if ("aeiou".indexOf(ch) >= 0) toned.append('1');
+        }
+        return toned.toString();
     }
 
     private static float[][] firstMatrix(Object value) {
