@@ -199,7 +199,7 @@ public class MainActivity extends Activity {
         network.execute(() -> {
             File dir = new File(getFilesDir(), "recordings");
             if (!dir.exists()) dir.mkdirs();
-            File target = new File(dir, "agogo-" + System.currentTimeMillis() + ".wav");
+            File target = new File(dir, safeName(text) + "-" + System.currentTimeMillis() + ".wav");
             try {
                 OfflineTtsEngine.generate(this, text, target,
                         message -> main.post(() -> status.setText(message)));
@@ -454,7 +454,15 @@ public class MainActivity extends Activity {
     private String safeName(String text) {
         String value = text == null ? "agogoTTS-audio" :
                 text.trim().replaceAll("[^\\p{L}\\p{N} -]", "").replaceAll("\\s+", " ");
-        if (value.length() > 48) value = value.substring(0, 48).trim();
+        if (value.length() > 48) {
+            String[] words = value.split("\\s+");
+            StringBuilder firstWords = new StringBuilder();
+            for (int i = 0; i < Math.min(4, words.length); i++) {
+                if (firstWords.length() > 0) firstWords.append(' ');
+                firstWords.append(words[i]);
+            }
+            value = firstWords.toString();
+        }
         return value.isEmpty() ? "agogoTTS-audio" : value;
     }
 
@@ -505,8 +513,9 @@ public class MainActivity extends Activity {
                 item.setOnClickListener(v -> {
                     latestAudio = file;
                     latestText = name;
-                    playFile(file);
-                    Toast.makeText(this, "Playing " + name, Toast.LENGTH_SHORT).show();
+                    showScreen("studio");
+                    TextView status = findViewById(R.id.generation_status);
+                    if (status != null) status.setText("Selected from Library · " + formatBytes(file.length()));
                 });
                 shown++;
             }
