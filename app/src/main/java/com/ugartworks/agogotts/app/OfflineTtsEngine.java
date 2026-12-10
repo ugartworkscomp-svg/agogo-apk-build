@@ -62,9 +62,10 @@ public final class OfflineTtsEngine {
         File g2pFile = new File(modelDir, G2P_FILE);
         File vitsFile = new File(modelDir, VITS_FILE);
 
-        ensureModel(g2pFile, G2P_BYTES, progress);
+        boolean useNeuralG2p = !"hardcoded".equals(toneMode);
+        if (useNeuralG2p) ensureModel(g2pFile, G2P_BYTES, progress);
         ensureModel(vitsFile, VITS_BYTES, progress);
-        ensureSessions(g2pFile, vitsFile, progress);
+        ensureSessions(g2pFile, vitsFile, useNeuralG2p, progress);
 
         File pcmFile = new File(output.getParentFile(), output.getName() + ".pcm");
         try (FileOutputStream pcmOut = new FileOutputStream(pcmFile)) {
@@ -127,24 +128,27 @@ public final class OfflineTtsEngine {
     }
 
     private static synchronized void ensureSessions(File g2pFile, File vitsFile,
+                                                     boolean useG2p,
                                                      ProgressListener progress) throws Exception {
-        if (sharedG2pSession != null && sharedVitsSession != null) return;
+        if (sharedVitsSession != null && (!useG2p || sharedG2pSession != null)) return;
         report(progress, "Loading Chichewa pronunciation and INT8 voice models…");
         OrtEnvironment env = OrtEnvironment.getEnvironment();
         OrtSession.SessionOptions options = new OrtSession.SessionOptions();
         options.setIntraOpNumThreads(2);
         options.setInterOpNumThreads(1);
-        OrtSession g2p = null;
-        OrtSession vits = null;
+        OrtSession newG2p = null;
+        OrtSession newVits = null;
         try {
-            g2p = env.createSession(g2pFile.getAbsolutePath(), options);
-            vits = env.createSession(vitsFile.getAbsolutePath(), options);
+            if (useG2p && sharedG2pSession == null)
+                newG2p = env.createSession(g2pFile.getAbsolutePath(), options);
+            if (sharedVitsSession == null)
+                newVits = env.createSession(vitsFile.getAbsolutePath(), options);
             sharedEnvironment = env;
-            sharedG2pSession = g2p;
-            sharedVitsSession = vits;
+            if (newG2p != null) sharedG2pSession = newG2p;
+            if (newVits != null) sharedVitsSession = newVits;
         } catch (Exception e) {
-            if (g2p != null) g2p.close();
-            if (vits != null) vits.close();
+            if (newG2p != null) newG2p.close();
+            if (newVits != null) newVits.close();
             throw e;
         } finally {
             options.close();
