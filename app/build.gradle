@@ -27,7 +27,7 @@ dependencies {
 }
 
 def generatedBeeRes = layout.buildDirectory.dir("generated/agogoBeeRes")
-def beeBase64File = file("app/src/main/assets/bee_launcher.png.base64")
+def beeBase64File = file("src/main/assets/bee_launcher.png.base64")
 
 android.sourceSets.main.res.srcDir(generatedBeeRes)
 
