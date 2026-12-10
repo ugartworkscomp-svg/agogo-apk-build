@@ -139,7 +139,8 @@ public class MainActivity extends Activity {
                         "Offline · INT8 model ready on this device" :
                         "Offline · INT8 setup needs a one-time model download"));
         Switch streaming = root.findViewById(R.id.streaming_switch);
-        streaming.setChecked(prefs().getBoolean("streaming_enabled", false));
+        streaming.setEnabled(online);
+        streaming.setChecked(online && prefs().getBoolean("streaming_enabled", false));
         streaming.setOnCheckedChangeListener((button, checked) ->
                 prefs().edit().putBoolean("streaming_enabled", checked).apply());
     }
