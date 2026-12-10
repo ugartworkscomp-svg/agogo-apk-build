@@ -24,3 +24,22 @@ android {
 dependencies {
     implementation 'androidx.core:core:1.15.0'
 }
+
+def generatedBeeRes = layout.buildDirectory.dir("generated/agogoBeeRes")
+def beeBase64File = file("app/src/main/assets/bee_launcher.png.base64")
+
+android.sourceSets.main.res.srcDir(generatedBeeRes)
+
+tasks.register("generateBeeLauncherResource") {
+    inputs.file(beeBase64File)
+    outputs.file(generatedBeeRes.map { it.file("drawable-nodpi/ic_launcher_original.png") })
+    doLast {
+        def output = generatedBeeRes.get().file("drawable-nodpi/ic_launcher_original.png").asFile
+        output.parentFile.mkdirs()
+        output.bytes = java.util.Base64.decoder.decode(beeBase64File.getText("UTF-8").trim())
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("generateBeeLauncherResource")
+}
