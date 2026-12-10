@@ -6,8 +6,6 @@ import ai.onnxruntime.OnnxTensor;
 import ai.onnxruntime.OrtEnvironment;
 import ai.onnxruntime.OrtSession;
 
-import java.io.ByteArrayOutputStream;
-import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -18,7 +16,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.LongBuffer;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -37,7 +34,7 @@ public final class OfflineTtsEngine {
     private static final long VITS_BYTES = 38063398L;
     private static final int SAMPLE_RATE = 22050;
     private static final String G2P_CHARS = "abcdefghijklmnoprstuvwyz";
-    private static final Pattern SENTENCE_SPLIT = Pattern.compile("(?<=[.!?])\\\\s+");
+    private static final Pattern SENTENCE_SPLIT = Pattern.compile("(?<=[.!?])\\s+");
     private static final int[] PHONEME_IDS = new int[128];
     private static OrtEnvironment sharedEnvironment;
     private static OrtSession sharedG2pSession;
@@ -78,7 +75,7 @@ public final class OfflineTtsEngine {
             for (String sentence : sentences) {
                 if (sentence.trim().isEmpty()) continue;
                 StringBuilder toned = new StringBuilder();
-                String[] words = sentence.trim().split("\\\\s+");
+                String[] words = sentence.trim().split("\\s+");
                 for (String word : words) {
                     if (toned.length() > 0) toned.append(' ');
                     toned.append(getTones(word, sharedG2pSession, sharedEnvironment));
