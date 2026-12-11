@@ -7,7 +7,6 @@ import android.graphics.Path;
 import android.graphics.Color;
 import android.util.AttributeSet;
 import android.view.View;
-import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.Random;
 
 /**
@@ -25,7 +24,7 @@ public final class GraphiteOrbView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path path = new Path();
+    private final Path[] groupPaths = new Path[32];
     private final Random random = new Random(0xA606077L);
 
     private final float[] x = new float[MAX_STROKES];
@@ -75,6 +74,7 @@ public final class GraphiteOrbView extends View {
         int cores = Runtime.getRuntime().availableProcessors();
         strokeCount = targetStrokeCount = cores >= 8 ? 1400 : cores >= 4 ? 600 : 420;
         for (int i = 0; i < MAX_STROKES; i++) createStroke(i);
+        for (int i = 0; i < groupPaths.length; i++) groupPaths[i] = new Path();
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
@@ -190,6 +190,8 @@ public final class GraphiteOrbView extends View {
         sweep += dt * (reducedMotion ? 0.5f : 3.2f);
 
         adaptStrokeBudget(dt);
+        if (strokeCount < targetStrokeCount) strokeCount = Math.min(targetStrokeCount, strokeCount + 8);
+        else if (strokeCount > targetStrokeCount) strokeCount = Math.max(targetStrokeCount, strokeCount - 20);
         drawOrb(canvas);
         if (isAttachedToWindow()) postInvalidateOnAnimation();
     }
@@ -198,6 +200,7 @@ public final class GraphiteOrbView extends View {
     private int slowFrames;
     private void adaptStrokeBudget(float dt) {
         frameAccumulator += dt;
+        slowFrames++;
         if (frameAccumulator < 0.6f) return;
         // Reduce work quickly under sustained frame pressure; recover gradually.
         float fps = slowFrames / frameAccumulator;
@@ -261,7 +264,7 @@ public final class GraphiteOrbView extends View {
         }
 
         // Stroke groups are drawn from rear to front to create spherical depth.
-        Path[] groups = new Path[32];
+        for (Path groupPath : groupPaths) groupPath.reset();
         for (int i = 0; i < Math.min(strokeCount, targetStrokeCount); i++) {
             float p = elapsed;
             float wave = fastElapsed * (9f + 20f * ((i % 17) / 17f)) + phase[i];
@@ -294,8 +297,7 @@ public final class GraphiteOrbView extends View {
                     (0.82f + 0.18f * (float) Math.sin(wave * 0.3f)) * 210f);
             alpha = Math.max(0, Math.min(205, alpha));
             int group = Math.min(31, (int) (depth * 32f));
-            if (groups[group] == null) groups[group] = new Path();
-            Path g = groups[group];
+            Path g = groupPaths[group];
             g.moveTo(sx - nx * halfLength, sy - ny * halfLength);
             g.cubicTo(sx - nx * halfLength * 0.33f + mx * bendAmount,
                     sy - ny * halfLength * 0.33f + my * bendAmount,
@@ -303,12 +305,12 @@ public final class GraphiteOrbView extends View {
                     sy + ny * halfLength * 0.33f - my * bendAmount * 0.5f,
                     sx + nx * halfLength, sy + ny * halfLength);
         }
-        for (int group = 0; group < groups.length; group++) {
-            if (groups[group] == null) continue;
+        for (int group = 0; group < groupPaths.length; group++) {
+            if (groupPaths[group].isEmpty()) continue;
             int alpha = 28 + (int) (group / 31f * 150f);
             paint.setColor(withAlpha(textColor, alpha));
             paint.setStrokeWidth(dp(group % 5 == 0 ? 0.95f : 0.65f));
-            canvas.drawPath(groups[group], paint);
+            canvas.drawPath(groupPaths[group], paint);
         }
 
         canvas.restore();
