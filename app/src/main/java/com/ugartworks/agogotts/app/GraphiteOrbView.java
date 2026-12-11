@@ -25,6 +25,7 @@ public final class GraphiteOrbView extends View {
     private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint accentPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path[] groupPaths = new Path[32];
+    private final boolean[] groupUsed = new boolean[32];
     private final Random random = new Random(0xA606077L);
 
     private final float[] x = new float[MAX_STROKES];
@@ -264,7 +265,7 @@ public final class GraphiteOrbView extends View {
         }
 
         // Stroke groups are drawn from rear to front to create spherical depth.
-        for (Path groupPath : groupPaths) groupPath.reset();
+        for (int g = 0; g < groupPaths.length; g++) { groupPaths[g].reset(); groupUsed[g] = false; }
         for (int i = 0; i < Math.min(strokeCount, targetStrokeCount); i++) {
             float p = elapsed;
             float wave = fastElapsed * (9f + 20f * ((i % 17) / 17f)) + phase[i];
@@ -298,6 +299,7 @@ public final class GraphiteOrbView extends View {
             alpha = Math.max(0, Math.min(205, alpha));
             int group = Math.min(31, (int) (depth * 32f));
             Path g = groupPaths[group];
+            groupUsed[group] = true;
             g.moveTo(sx - nx * halfLength, sy - ny * halfLength);
             g.cubicTo(sx - nx * halfLength * 0.33f + mx * bendAmount,
                     sy - ny * halfLength * 0.33f + my * bendAmount,
@@ -306,7 +308,7 @@ public final class GraphiteOrbView extends View {
                     sx + nx * halfLength, sy + ny * halfLength);
         }
         for (int group = 0; group < groupPaths.length; group++) {
-            if (groupPaths[group].isEmpty()) continue;
+            if (!groupUsed[group]) continue;
             int alpha = 28 + (int) (group / 31f * 150f);
             paint.setColor(withAlpha(textColor, alpha));
             paint.setStrokeWidth(dp(group % 5 == 0 ? 0.95f : 0.65f));
