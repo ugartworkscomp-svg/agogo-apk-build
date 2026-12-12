@@ -154,6 +154,11 @@ public class MainActivity extends AppCompatActivity {
         super.onStop();
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        SeasonalExperience.maybeShowNewYearNotification(this);
+    }
+
     private void sendPlaybackAction(String action, Integer position) {
         Intent intent = new Intent(this, PlaybackService.class).setAction(action);
         if (position != null) intent.putExtra(PlaybackService.EXTRA_POSITION, position);
@@ -340,6 +345,15 @@ public class MainActivity extends AppCompatActivity {
         reducedMotion.setOnCheckedChangeListener((button, checked) ->
                 prefs().edit().putBoolean("reduced_motion", checked).apply());
 
+        Switch seasonalEffects = root.findViewById(R.id.seasonal_effects_switch);
+        Switch holidayGreetings = root.findViewById(R.id.holiday_greetings_switch);
+        seasonalEffects.setChecked(prefs().getBoolean("seasonal_effects_enabled", true));
+        holidayGreetings.setChecked(prefs().getBoolean("holiday_greetings_enabled", true));
+        seasonalEffects.setOnCheckedChangeListener((button, checked) ->
+                prefs().edit().putBoolean("seasonal_effects_enabled", checked).apply());
+        holidayGreetings.setOnCheckedChangeListener((button, checked) ->
+                prefs().edit().putBoolean("holiday_greetings_enabled", checked).apply());
+
         TextView storageSummary = root.findViewById(R.id.storage_summary);
         TextView clearLibrary = root.findViewById(R.id.clear_library);
         Runnable refreshStorage = () -> {
@@ -391,6 +405,21 @@ public class MainActivity extends AppCompatActivity {
         TextView active = root.findViewById(R.id.active_engine);
         GraphiteOrbView orb = root.findViewById(R.id.graphite_orb);
         orb.setReducedMotion(prefs().getBoolean("reduced_motion", false));
+
+        View seasonalBanner = root.findViewById(R.id.seasonal_banner);
+        TextView seasonalTitle = root.findViewById(R.id.seasonal_title);
+        TextView seasonalMessage = root.findViewById(R.id.seasonal_message);
+        SeasonalExperience.Season season = SeasonalExperience.currentSeason();
+        boolean showSeasonal = season != null &&
+                prefs().getBoolean("seasonal_effects_enabled", true) &&
+                prefs().getBoolean("holiday_greetings_enabled", true);
+        if (showSeasonal) {
+            seasonalTitle.setText(season.title);
+            seasonalMessage.setText(season.message);
+            seasonalBanner.setVisibility(View.VISIBLE);
+        } else {
+            seasonalBanner.setVisibility(View.GONE);
+        }
         boolean onlineMode = prefs().getBoolean("online_mode", false);
         String model = prefs().getString("online_model", "FP32");
         String tone = prefs().getString("tone_mode", "neural");
