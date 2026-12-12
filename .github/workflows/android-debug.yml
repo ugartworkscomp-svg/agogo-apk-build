@@ -21,6 +21,17 @@ jobs:
           gradle-version: '8.7'
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Verify bundled offline models and PNG artwork
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -q "assets/models/acoustic_g2p.onnx"
+          unzip -l "$APK" | grep -q "assets/models/vits_chichewa_int8.onnx"
+          unzip -l "$APK" | grep -q "assets/models/vits_chichewa_int8.onnx.json"
+          unzip -l "$APK" | grep -q "ic_launcher_original.png"
+          test "$(unzip -p "$APK" assets/models/acoustic_g2p.onnx | sha256sum | cut -d' ' -f1)" = "97a9ea6703ead93245c39d2e6d6b4c863b20a61b480e6ef4c10f3824d97f50fe"
+          test "$(unzip -p "$APK" assets/models/vits_chichewa_int8.onnx | sha256sum | cut -d' ' -f1)" = "0115fd70497f2b876b450869ab53cb0430692f890df1c0d55e007e89bbb7e258"
+          test "$(unzip -p "$APK" assets/models/vits_chichewa_int8.onnx.json | sha256sum | cut -d' ' -f1)" = "fd894142cf5500075569ea2bc8aa552e93c63b410a2f6f514e1478cad60b3a24"
       - uses: actions/upload-artifact@v4
         with:
           name: agogoTTS-debug-apk
