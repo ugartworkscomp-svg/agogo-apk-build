@@ -70,8 +70,11 @@ public final class PlaybackService extends Service {
     };
 
     private final AudioManager.OnAudioFocusChangeListener focusListener = change -> {
-        if (change == AudioManager.AUDIOFOCUS_LOSS ||
-                change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+        if (change == AudioManager.AUDIOFOCUS_LOSS) {
+            pausedByFocus = false;
+            if (player != null && player.isPlaying()) pausePlayback();
+        } else if (change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT ||
+                change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) {
             if (player != null && player.isPlaying()) {
                 pausedByFocus = true;
                 pausePlayback();
