@@ -50,6 +50,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView miniTitle, miniToggle, miniTime, miniSpeed;
     private SeekBar miniSeek;
     private int miniDurationMs;
+    private boolean userSeeking;
     private String playingPath = "";
     private boolean playbackReceiverRegistered;
     private boolean pendingSavePermission;
@@ -102,12 +103,13 @@ public class MainActivity extends AppCompatActivity {
         });
         miniSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {}
-            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStartTrackingTouch(SeekBar bar) { userSeeking = true; }
             @Override public void onStopTrackingTouch(SeekBar bar) {
                 if (miniDurationMs > 0) {
                     int position = (int) (miniDurationMs * (bar.getProgress() / 1000f));
                     sendPlaybackAction(PlaybackService.ACTION_SEEK, position);
                 }
+                userSeeking = false;
             }
         });
         screenContainer = findViewById(R.id.screen_container);
@@ -179,7 +181,7 @@ public class MainActivity extends AppCompatActivity {
                 intent.getFloatExtra(PlaybackService.EXTRA_SPEED, 1f)));
         int position = intent.getIntExtra(PlaybackService.EXTRA_POSITION, 0);
         miniDurationMs = intent.getIntExtra(PlaybackService.EXTRA_DURATION, 0);
-        if (miniSeek != null && miniDurationMs > 0) {
+        if (miniSeek != null && miniDurationMs > 0 && !userSeeking) {
             miniSeek.setProgress(Math.min(1000, (int) (position * 1000f / miniDurationMs)));
         }
         if (miniTime != null) miniTime.setText(formatTime(position) + " / " + formatTime(miniDurationMs));
