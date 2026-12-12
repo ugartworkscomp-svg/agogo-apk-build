@@ -294,6 +294,12 @@ public class MainActivity extends AppCompatActivity {
         String tone = prefs().getString("tone_mode", "neural");
         active.setText((onlineMode ? "Online · " + model : "Offline · INT8") +
                 " · " + ("neural".equals(tone) ? "Neural" : "Hardcoded"));
+        TextView sampleHello = root.findViewById(R.id.sample_hello);
+        TextView sampleThanks = root.findViewById(R.id.sample_thanks);
+        TextView sampleHow = root.findViewById(R.id.sample_how);
+        sampleHello.setOnClickListener(v -> input.setText("Moni!"));
+        sampleThanks.setOnClickListener(v -> input.setText("Zikomo kwambiri."));
+        sampleHow.setOnClickListener(v -> input.setText("Muli bwanji?"));
         clear.setOnClickListener(v -> input.setText(""));
         generate.setOnClickListener(v -> {
             String text = input.getText().toString().trim();
