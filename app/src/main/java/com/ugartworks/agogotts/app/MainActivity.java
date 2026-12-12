@@ -806,7 +806,11 @@ public class MainActivity extends AppCompatActivity {
                                             sendPlaybackAction(PlaybackService.ACTION_STOP, null);
                                         if (file.delete()) {
                                             if (latestAudio != null && latestAudio.equals(file)) latestAudio = null;
-                                            render.run();
+                                            list.removeView(row);
+                                            if (list.getChildCount() == 0) {
+                                                empty.setVisibility(View.VISIBLE);
+                                                empty.setText("Your generated audio will appear here.");
+                                            }
                                         } else Toast.makeText(this, "Could not delete recording", Toast.LENGTH_SHORT).show();
                                     }).show();
                         }).show());
