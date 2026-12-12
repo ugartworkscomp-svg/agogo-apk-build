@@ -31,6 +31,7 @@ public final class PlaybackService extends Service {
     public static final String ACTION_STOP = "com.ugartworks.agogotts.STOP";
     public static final String ACTION_SEEK = "com.ugartworks.agogotts.SEEK";
     public static final String ACTION_SPEED = "com.ugartworks.agogotts.SPEED";
+    public static final String ACTION_QUERY = "com.ugartworks.agogotts.QUERY";
     public static final String BROADCAST_STATE = "com.ugartworks.agogotts.PLAYBACK_STATE";
     public static final String EXTRA_PATH = "path";
     public static final String EXTRA_TITLE = "title";
@@ -120,6 +121,9 @@ public final class PlaybackService extends Service {
                 player.seekTo(Math.max(0, Math.min(intent.getIntExtra(EXTRA_POSITION, 0), player.getDuration())));
                 publishState();
             }
+        } else if (ACTION_QUERY.equals(action)) {
+            publishState();
+            if (player == null) stopSelf();
         } else if (ACTION_SPEED.equals(action)) {
             setPlaybackSpeed(intent.getFloatExtra(EXTRA_SPEED, 1f));
         } else if (ACTION_STOP.equals(action)) {
