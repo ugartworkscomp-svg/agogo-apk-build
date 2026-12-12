@@ -23,6 +23,7 @@ import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
 
 import java.io.File;
+import java.io.RandomAccessFile;
 
 public final class PlaybackService extends Service {
     public static final String ACTION_PLAY = "com.ugartworks.agogotts.PLAY";
@@ -36,6 +37,7 @@ public final class PlaybackService extends Service {
     public static final String EXTRA_DURATION = "duration";
     public static final String EXTRA_PLAYING = "playing";
     public static final String EXTRA_ACTIVE = "active";
+    public static final String EXTRA_AMPLITUDE = "amplitude";
 
     private static final String CHANNEL_ID = "agogo_audio_playback";
     private static final int NOTIFICATION_ID = 4107;
@@ -48,6 +50,14 @@ public final class PlaybackService extends Service {
     private String currentTitle = "agogoTTS audio";
     private boolean prepared;
     private boolean pausedByFocus;
+    private RandomAccessFile amplitudeFile;
+    private long pcmDataOffset;
+    private long pcmDataSize;
+    private int pcmSampleRate;
+    private int pcmChannels;
+    private int pcmBits;
+    private int pcmBlockAlign;
+    private int pcmFormat;
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
@@ -117,8 +127,10 @@ public final class PlaybackService extends Service {
             return;
         }
         currentPath = file.getAbsolutePath();
+        prepareAmplitudeReader(file);
         currentTitle = title == null || title.trim().isEmpty() ? file.getName() : title;
         prepared = false;
+        closeAmplitudeReader();
         if (player != null) {
             try { player.stop(); } catch (Exception ignored) {}
             player.release();
@@ -214,6 +226,7 @@ public final class PlaybackService extends Service {
             player = null;
         }
         prepared = false;
+        closeAmplitudeReader();
         abandonAudioFocus();
         if (mediaSession != null) {
             mediaSession.setPlaybackState(new PlaybackStateCompat.Builder()
@@ -290,8 +303,113 @@ public final class PlaybackService extends Service {
         state.putExtra(EXTRA_DURATION, duration);
         state.putExtra(EXTRA_PLAYING, playing);
         state.putExtra(EXTRA_ACTIVE, active);
+        state.putExtra(EXTRA_AMPLITUDE, playing ? computeAmplitude(position) : 0f);
         sendBroadcast(state);
         updateSessionState();
+    }
+
+    private void prepareAmplitudeReader(File file) {
+        closeAmplitudeReader();
+        try {
+            RandomAccessFile input = new RandomAccessFile(file, "r");
+            if (input.length() < 44) { input.close(); return; }
+            byte[] header = new byte[12];
+            input.readFully(header);
+            if (!ascii(header, 0, "RIFF") || !ascii(header, 8, "WAVE")) {
+                input.close();
+                return;
+            }
+            pcmFormat = 0;
+            pcmChannels = 0;
+            pcmSampleRate = 0;
+            pcmBits = 0;
+            pcmBlockAlign = 0;
+            pcmDataOffset = -1;
+            pcmDataSize = 0;
+            while (input.getFilePointer() + 8 <= input.length()) {
+                byte[] chunk = new byte[4];
+                input.readFully(chunk);
+                long size = readUInt32LE(input);
+                long start = input.getFilePointer();
+                if (ascii(chunk, 0, "fmt ") && size >= 16) {
+                    pcmFormat = readUInt16LE(input);
+                    pcmChannels = readUInt16LE(input);
+                    pcmSampleRate = (int) readUInt32LE(input);
+                    readUInt32LE(input); // byte rate
+                    pcmBlockAlign = readUInt16LE(input);
+                    pcmBits = readUInt16LE(input);
+                } else if (ascii(chunk, 0, "data")) {
+                    pcmDataOffset = start;
+                    pcmDataSize = size;
+                    break;
+                }
+                input.seek(Math.min(input.length(), start + size + (size & 1)));
+            }
+            if (pcmFormat == 1 && pcmChannels > 0 && pcmSampleRate > 0 &&
+                    pcmBits == 16 && pcmBlockAlign >= pcmChannels * 2 && pcmDataOffset >= 0) {
+                amplitudeFile = input;
+            } else {
+                input.close();
+            }
+        } catch (Exception ignored) {
+            closeAmplitudeReader();
+        }
+    }
+
+    private float computeAmplitude(int positionMs) {
+        if (amplitudeFile == null || pcmSampleRate <= 0 || pcmBlockAlign <= 0) return 0f;
+        try {
+            long frame = (long) positionMs * pcmSampleRate / 1000L;
+            long offset = pcmDataOffset + frame * pcmBlockAlign;
+            if (offset < pcmDataOffset || offset >= pcmDataOffset + pcmDataSize) return 0f;
+            int frames = Math.max(1, pcmSampleRate / 25);
+            int bytesToRead = (int) Math.min((long) frames * pcmBlockAlign,
+                    pcmDataOffset + pcmDataSize - offset);
+            bytesToRead -= bytesToRead % 2;
+            if (bytesToRead <= 0) return 0f;
+            byte[] samples = new byte[bytesToRead];
+            amplitudeFile.seek(offset);
+            amplitudeFile.readFully(samples);
+            double sum = 0d;
+            int count = 0;
+            for (int i = 0; i + 1 < samples.length; i += 2) {
+                short sample = (short) ((samples[i] & 0xff) | (samples[i + 1] << 8));
+                double normalized = sample / 32768d;
+                sum += normalized * normalized;
+                count++;
+            }
+            if (count == 0) return 0f;
+            return (float) Math.min(1d, Math.sqrt(sum / count) * 2.6d);
+        } catch (Exception ignored) {
+            return 0f;
+        }
+    }
+
+    private void closeAmplitudeReader() {
+        if (amplitudeFile != null) {
+            try { amplitudeFile.close(); } catch (Exception ignored) {}
+            amplitudeFile = null;
+        }
+    }
+
+    private static boolean ascii(byte[] value, int offset, String expected) {
+        if (value.length < offset + expected.length()) return false;
+        for (int i = 0; i < expected.length(); i++)
+            if (value[offset + i] != (byte) expected.charAt(i)) return false;
+        return true;
+    }
+
+    private static int readUInt16LE(RandomAccessFile input) throws Exception {
+        int a = input.read();
+        int b = input.read();
+        if (a < 0 || b < 0) throw new java.io.EOFException();
+        return a | (b << 8);
+    }
+
+    private static long readUInt32LE(RandomAccessFile input) throws Exception {
+        long a = readUInt16LE(input);
+        long b = readUInt16LE(input);
+        return a | (b << 16);
     }
 
     private void createNotificationChannel() {
