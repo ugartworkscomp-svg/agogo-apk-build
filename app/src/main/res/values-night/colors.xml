@@ -4,10 +4,11 @@
     <color name="surface_raised">#22252A</color>
     <color name="graphite">#A5A9B0</color>
     <color name="accent">#378ADD</color>
+    <color name="accent_action">#246AA8</color>
     <color name="text_primary">#D5D7DB</color>
     <color name="text_secondary">#9A9DA3</color>
     <color name="line">#33363A</color>
-    <color name="ink">#17191C</color>
+    <color name="ink">#FFFFFF</color>
     <color name="ready">#8BA78F</color>
     <color name="bee_indigo">#AEBDF2</color>
     <color name="bee_ochre">#E0B96B</color>
