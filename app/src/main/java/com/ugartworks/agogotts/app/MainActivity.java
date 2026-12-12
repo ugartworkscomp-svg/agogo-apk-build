@@ -383,6 +383,19 @@ public class MainActivity extends AppCompatActivity {
         sampleHello.setOnClickListener(v -> input.setText("Moni!"));
         sampleThanks.setOnClickListener(v -> input.setText("Zikomo kwambiri."));
         sampleHow.setOnClickListener(v -> input.setText("Muli bwanji?"));
+        TextView stats = root.findViewById(R.id.text_stats);
+        Runnable updateStats = () -> {
+            String value = input.getText().toString().trim();
+            int words = value.isEmpty() ? 0 : value.split("\\s+").length;
+            stats.setText(words + (words == 1 ? " word" : " words") +
+                    " · " + input.getText().length() + " characters");
+        };
+        input.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence value, int start, int before, int count) { updateStats.run(); }
+            @Override public void afterTextChanged(android.text.Editable value) {}
+        });
+        updateStats.run();
         clear.setOnClickListener(v -> input.setText(""));
         generate.setOnClickListener(v -> {
             String text = input.getText().toString().trim();
