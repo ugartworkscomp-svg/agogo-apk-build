@@ -21,7 +21,6 @@ import android.os.IBinder;
 import android.os.Looper;
 
 import androidx.annotation.Nullable;
-import androidx.core.app.NotificationCompat;
 
 import java.io.File;
 import java.io.RandomAccessFile;
@@ -282,23 +281,27 @@ public final class PlaybackService extends Service {
         Intent openApp = new Intent(this, MainActivity.class);
         PendingIntent contentPending = PendingIntent.getActivity(this, 3, openApp,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_launcher_bee)
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, CHANNEL_ID) : new Notification.Builder(this);
+        builder.setSmallIcon(R.drawable.ic_launcher_bee)
                 .setContentTitle(currentTitle)
                 .setContentText("agogoTTS · Mawu a Chichewa")
                 .setContentIntent(contentPending)
                 .setOnlyAlertOnce(true)
                 .setOngoing(playing)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .addAction(new NotificationCompat.Action(
-                        playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
-                        playing ? "Pause" : "Play", togglePending))
-                .addAction(new NotificationCompat.Action(android.R.drawable.ic_menu_close_clear_cancel,
-                        "Stop", stopPending))
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .addAction(new Notification.Action.Builder(
+                        android.graphics.drawable.Icon.createWithResource(this,
+                                playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play),
+                        playing ? "Pause" : "Play", togglePending).build())
+                .addAction(new Notification.Action.Builder(
+                        android.graphics.drawable.Icon.createWithResource(this,
+                                android.R.drawable.ic_menu_close_clear_cancel),
+                        "Stop", stopPending).build())
                 .setStyle(new Notification.MediaStyle()
                         .setMediaSession(mediaSession.getSessionToken())
-                        .setShowActionsInCompactView(0, 1))
-                .build();
+                        .setShowActionsInCompactView(0, 1));
+        return builder.build();
     }
 
     private void updateNotification() {
