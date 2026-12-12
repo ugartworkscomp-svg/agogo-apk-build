@@ -4,6 +4,7 @@
     <color name="surface_raised">#E6E4DF</color>
     <color name="graphite">#6B6D72</color>
     <color name="accent">#378ADD</color>
+    <color name="accent_action">#246AA8</color>
     <color name="text_primary">#3A3C40</color>
     <color name="text_secondary">#6B6D72</color>
     <color name="line">#C8C6C1</color>
