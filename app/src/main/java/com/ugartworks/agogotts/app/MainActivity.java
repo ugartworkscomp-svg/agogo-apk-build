@@ -410,12 +410,16 @@ public class MainActivity extends AppCompatActivity {
         TextView seasonalTitle = root.findViewById(R.id.seasonal_title);
         TextView seasonalMessage = root.findViewById(R.id.seasonal_message);
         SeasonalExperience.Season season = SeasonalExperience.currentSeason();
-        boolean showSeasonal = season != null &&
-                prefs().getBoolean("seasonal_effects_enabled", true) &&
+        boolean showSeasonalStyle = season != null &&
+                prefs().getBoolean("seasonal_effects_enabled", true);
+        boolean showHolidayGreeting = season != null &&
                 prefs().getBoolean("holiday_greetings_enabled", true);
-        if (showSeasonal) {
+        if (showSeasonalStyle || showHolidayGreeting) {
             seasonalTitle.setText(season.title);
+            seasonalTitle.setVisibility(showSeasonalStyle ? View.VISIBLE : View.GONE);
+            seasonalTitle.setTextColor(getColor(showSeasonalStyle ? R.color.accent : R.color.text_primary));
             seasonalMessage.setText(season.message);
+            seasonalMessage.setVisibility(showHolidayGreeting ? View.VISIBLE : View.GONE);
             seasonalBanner.setVisibility(View.VISIBLE);
         } else {
             seasonalBanner.setVisibility(View.GONE);
