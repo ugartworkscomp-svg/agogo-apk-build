@@ -161,24 +161,6 @@ public final class OfflineTtsEngine {
         return vits.isFile() && vits.length() == VITS_BYTES;
     }
 
-    private static void ensureModel(File target, long expectedBytes,
-                                    ProgressListener progress) throws Exception {
-        if (target.isFile() && target.length() == expectedBytes) return;
-        if (target.exists() && !target.delete())
-            throw new IllegalStateException("Cannot replace an incomplete offline model.");
-        File partial = new File(target.getParentFile(), target.getName() + ".part");
-        if (partial.exists()) partial.delete();
-        report(progress, "Preparing bundled " + target.getName() + "…");
-        try (InputStream in = target.getName().endsWith(".onnx.json")
-                    ? null : null) {
-            // The build packages verified model assets into the APK. Copying them
-            // into app-private storage avoids first-run network access and keeps
-            // ONNX Runtime's model paths stable across app launches.
-        } catch (Exception ignored) {
-            // Asset copy is performed below with the application context.
-        }
-    }
-
     private static void ensureBundledModel(Context context, File target,
                                            long expectedBytes,
                                            ProgressListener progress) throws Exception {
