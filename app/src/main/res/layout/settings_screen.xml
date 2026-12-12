@@ -17,12 +17,7 @@
     <TextView android:id="@+id/settings_fp32" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/button_secondary_bg" android:text="FP32" android:textColor="@color/text_secondary" android:textSize="12sp"/>
     <TextView android:id="@+id/settings_int8" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginStart="8dp" android:gravity="center" android:background="@drawable/button_secondary_bg" android:text="INT8" android:textColor="@color/text_secondary" android:textSize="12sp"/>
   </LinearLayout>
-  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:orientation="horizontal" android:gravity="center_vertical">
-    <TextView android:id="@+id/settings_offline" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/button_secondary_bg" android:text="Offline" android:textColor="@color/text_primary" android:textSize="13sp"/>
-    <TextView android:id="@+id/settings_online" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginStart="8dp" android:gravity="center" android:background="@drawable/button_secondary_bg" android:text="Online" android:textColor="@color/text_secondary" android:textSize="13sp"/>
-  </LinearLayout>
-  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:orientation="horizontal" android:gravity="center_vertical">
-    <TextView android:id="@+id/settings_fp32" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/button_secondary_bg" android:text="FP32" android:textColor="@color/text_secondary" android:textSize="12sp"/>
+  <TextView android:id="@+id/settings_fp32" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:gravity="center" android:background="@drawable/button_secondary_bg" android:text="FP32" android:textColor="@color/text_secondary" android:textSize="12sp"/>
     <TextView android:id="@+id/settings_int8" android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:layout_marginStart="8dp" android:gravity="center" android:background="@drawable/button_secondary_bg" android:text="INT8" android:textColor="@color/text_secondary" android:textSize="12sp"/>
   </LinearLayout>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
@@ -66,14 +61,6 @@
         android:gravity="center" android:text="Dark" android:textColor="@color/text_secondary" android:textSize="12sp"/>
     <TextView android:id="@+id/appearance_system" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
         android:gravity="center" android:text="System" android:textColor="@color/text_secondary" android:textSize="12sp"/>
-  </LinearLayout>
-  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
-      android:text="APPEARANCE" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
-  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
-      android:orientation="horizontal" android:background="@drawable/panel_bg" android:padding="8dp">
-    <TextView android:id="@+id/appearance_light" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:gravity="center" android:text="Light" android:textColor="@color/text_primary" android:textSize="12sp"/>
-    <TextView android:id="@+id/appearance_dark" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:gravity="center" android:text="Dark" android:textColor="@color/text_secondary" android:textSize="12sp"/>
-    <TextView android:id="@+id/appearance_system" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:gravity="center" android:text="System" android:textColor="@color/text_secondary" android:textSize="12sp"/>
   </LinearLayout>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
       android:text="ABOUT" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
