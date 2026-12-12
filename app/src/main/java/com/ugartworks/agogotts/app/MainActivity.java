@@ -132,12 +132,27 @@ public class MainActivity extends Activity {
 
     private void bindSettings(View root) {
         TextView mode = root.findViewById(R.id.settings_mode);
-        boolean online = prefs().getBoolean("online_mode", true);
-        String model = prefs().getString("online_model", "FP32");
-        mode.setText(online ? "Online · Render server · " + model :
-                (OfflineTtsEngine.isModelReady(this) ?
-                        "Offline · INT8 model ready on this device" :
-                        "Offline · INT8 setup needs a one-time model download"));
+        TextView offline = root.findViewById(R.id.settings_offline);
+        TextView online = root.findViewById(R.id.settings_online);
+        TextView fp32 = root.findViewById(R.id.settings_fp32);
+        TextView int8 = root.findViewById(R.id.settings_int8);
+        Runnable refreshMode = () -> {
+            boolean isOnline = prefs().getBoolean("online_mode", false);
+            String model = prefs().getString("online_model", "FP32");
+            mode.setText(isOnline ? "Online · " + model + " model" : "Offline · INT8 model bundled in this app");
+            offline.setTextColor(getColor(isOnline ? R.color.text_secondary : R.color.text_primary));
+            online.setTextColor(getColor(isOnline ? R.color.text_primary : R.color.text_secondary));
+            fp32.setTextColor(getColor(model.equals("FP32") ? R.color.text_primary : R.color.text_secondary));
+            int8.setTextColor(getColor(model.equals("INT8") ? R.color.text_primary : R.color.text_secondary));
+            fp32.setEnabled(isOnline);
+            int8.setEnabled(isOnline);
+        };
+        offline.setOnClickListener(v -> { prefs().edit().putBoolean("online_mode", false).apply(); refreshMode.run(); });
+        online.setOnClickListener(v -> { prefs().edit().putBoolean("online_mode", true).apply(); refreshMode.run(); });
+        fp32.setOnClickListener(v -> { prefs().edit().putString("online_model", "FP32").apply(); refreshMode.run(); });
+        int8.setOnClickListener(v -> { prefs().edit().putString("online_model", "INT8").apply(); refreshMode.run(); });
+        refreshMode.run();
+
         TextView neural = root.findViewById(R.id.tone_neural);
         TextView hardcoded = root.findViewById(R.id.tone_hardcoded);
         Runnable refreshTone = () -> {
@@ -145,29 +160,41 @@ public class MainActivity extends Activity {
             neural.setTextColor(getColor(useNeural ? R.color.text_primary : R.color.text_secondary));
             hardcoded.setTextColor(getColor(useNeural ? R.color.text_secondary : R.color.text_primary));
         };
-        neural.setOnClickListener(v -> {
-            prefs().edit().putString("tone_mode", "neural").apply();
-            refreshTone.run();
-        });
-        hardcoded.setOnClickListener(v -> {
-            prefs().edit().putString("tone_mode", "hardcoded").apply();
-            refreshTone.run();
-        });
+        neural.setOnClickListener(v -> { prefs().edit().putString("tone_mode", "neural").apply(); refreshTone.run(); });
+        hardcoded.setOnClickListener(v -> { prefs().edit().putString("tone_mode", "hardcoded").apply(); refreshTone.run(); });
         refreshTone.run();
 
         Switch streaming = root.findViewById(R.id.streaming_switch);
-        streaming.setEnabled(online);
-        streaming.setChecked(online && prefs().getBoolean("streaming_enabled", false));
-        streaming.setOnCheckedChangeListener((button, checked) ->
-                prefs().edit().putBoolean("streaming_enabled", checked).apply());
+        boolean onlineMode = prefs().getBoolean("online_mode", false);
+        streaming.setEnabled(onlineMode);
+        streaming.setChecked(onlineMode && prefs().getBoolean("streaming_enabled", false));
+        streaming.setOnCheckedChangeListener((button, checked) -> prefs().edit().putBoolean("streaming_enabled", checked).apply());
+
+        TextView light = root.findViewById(R.id.appearance_light);
+        TextView dark = root.findViewById(R.id.appearance_dark);
+        TextView system = root.findViewById(R.id.appearance_system);
+        Runnable refreshAppearance = () -> {
+            String appearance = prefs().getString("appearance_mode", "light");
+            light.setTextColor(getColor(appearance.equals("light") ? R.color.text_primary : R.color.text_secondary));
+            dark.setTextColor(getColor(appearance.equals("dark") ? R.color.text_primary : R.color.text_secondary));
+            system.setTextColor(getColor(appearance.equals("system") ? R.color.text_primary : R.color.text_secondary));
+        };
+        light.setOnClickListener(v -> setAppearance("light", refreshAppearance));
+        dark.setOnClickListener(v -> setAppearance("dark", refreshAppearance));
+        system.setOnClickListener(v -> setAppearance("system", refreshAppearance));
+        refreshAppearance.run();
+    }
+
+    private void setAppearance(String mode, Runnable refresh) {
+        prefs().edit().putString("appearance_mode", mode).apply();
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+                "dark".equals(mode) ? androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES :
+                "system".equals(mode) ? androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM :
+                androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);
+        refresh.run();
     }
 
     private void bindStudio(View root) {
-        LinearLayout modelRow = root.findViewById(R.id.online_model_row);
-        TextView offline = root.findViewById(R.id.mode_offline);
-        TextView online = root.findViewById(R.id.mode_online);
-        TextView fp32 = root.findViewById(R.id.model_fp32);
-        TextView int8 = root.findViewById(R.id.model_int8);
         TextView clear = root.findViewById(R.id.clear_text);
         TextView generate = root.findViewById(R.id.generate_button);
         View playback = root.findViewById(R.id.playback_panel);
@@ -176,36 +203,26 @@ public class MainActivity extends Activity {
         TextView share = root.findViewById(R.id.share_button);
         EditText input = root.findViewById(R.id.text_input);
         TextView status = root.findViewById(R.id.generation_status);
+        TextView active = root.findViewById(R.id.active_engine);
         GraphiteOrbView orb = root.findViewById(R.id.graphite_orb);
-        final boolean[] onlineMode = {prefs().getBoolean("online_mode", true)};
-        final String[] model = {prefs().getString("online_model", "FP32")};
-        Runnable refresh = () -> {
-            modelRow.setVisibility(onlineMode[0] ? View.VISIBLE : View.GONE);
-            offline.setTextColor(getColor(onlineMode[0] ? R.color.text_secondary : R.color.text_primary));
-            online.setTextColor(getColor(onlineMode[0] ? R.color.text_primary : R.color.text_secondary));
-            fp32.setTextColor(getColor(model[0].equals("FP32") ? R.color.text_primary : R.color.text_secondary));
-            int8.setTextColor(getColor(model[0].equals("INT8") ? R.color.text_primary : R.color.text_secondary));
-            prefs().edit().putBoolean("online_mode", onlineMode[0])
-                    .putString("online_model", model[0]).apply();
-        };
-        offline.setOnClickListener(v -> { onlineMode[0] = false; refresh.run(); });
-        online.setOnClickListener(v -> { onlineMode[0] = true; refresh.run(); });
-        fp32.setOnClickListener(v -> { model[0] = "FP32"; refresh.run(); });
-        int8.setOnClickListener(v -> { model[0] = "INT8"; refresh.run(); });
+        boolean onlineMode = prefs().getBoolean("online_mode", false);
+        String model = prefs().getString("online_model", "FP32");
+        String tone = prefs().getString("tone_mode", "neural");
+        active.setText((onlineMode ? "Online · " + model : "Offline · INT8") +
+                " · " + ("neural".equals(tone) ? "Neural" : "Hardcoded"));
         clear.setOnClickListener(v -> input.setText(""));
         generate.setOnClickListener(v -> {
             String text = input.getText().toString().trim();
             if (text.isEmpty()) { input.setError("Enter Chichewa text first"); return; }
-            if (!onlineMode[0]) {
+            if (!prefs().getBoolean("online_mode", false)) {
                 requestOfflineSpeech(text, generate, status, playback, orb);
                 return;
             }
-            requestSpeech(text, model[0], generate, status, playback, orb);
+            requestSpeech(text, prefs().getString("online_model", "FP32"), generate, status, playback, orb);
         });
         play.setOnClickListener(v -> playLatest(status, orb));
         save.setOnClickListener(v -> saveLatest(status));
         share.setOnClickListener(v -> shareLatest(status));
-        refresh.run();
         if (latestAudio != null && latestAudio.exists()) playback.setVisibility(View.VISIBLE);
     }
 
