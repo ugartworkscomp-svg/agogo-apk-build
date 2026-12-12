@@ -55,6 +55,8 @@ public final class SeasonalExperience {
 
         int year = date.get(Calendar.YEAR);
         String prefs = "agogo_settings";
+        if (!context.getSharedPreferences(prefs, Context.MODE_PRIVATE)
+                .getBoolean("holiday_greetings_enabled", true)) return;
         if (context.getSharedPreferences(prefs, Context.MODE_PRIVATE).getInt("new_year_notification_year", 0) == year) return;
 
         NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
