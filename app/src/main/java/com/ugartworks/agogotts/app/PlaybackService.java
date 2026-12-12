@@ -30,6 +30,7 @@ public final class PlaybackService extends Service {
     public static final String ACTION_TOGGLE = "com.ugartworks.agogotts.TOGGLE";
     public static final String ACTION_STOP = "com.ugartworks.agogotts.STOP";
     public static final String ACTION_SEEK = "com.ugartworks.agogotts.SEEK";
+    public static final String ACTION_SPEED = "com.ugartworks.agogotts.SPEED";
     public static final String BROADCAST_STATE = "com.ugartworks.agogotts.PLAYBACK_STATE";
     public static final String EXTRA_PATH = "path";
     public static final String EXTRA_TITLE = "title";
@@ -38,6 +39,7 @@ public final class PlaybackService extends Service {
     public static final String EXTRA_PLAYING = "playing";
     public static final String EXTRA_ACTIVE = "active";
     public static final String EXTRA_AMPLITUDE = "amplitude";
+    public static final String EXTRA_SPEED = "speed";
 
     private static final String CHANNEL_ID = "agogo_audio_playback";
     private static final int NOTIFICATION_ID = 4107;
@@ -50,6 +52,7 @@ public final class PlaybackService extends Service {
     private String currentTitle = "agogoTTS audio";
     private boolean prepared;
     private boolean pausedByFocus;
+    private float currentSpeed = 1f;
     private RandomAccessFile amplitudeFile;
     private long pcmDataOffset;
     private long pcmDataSize;
@@ -114,6 +117,8 @@ public final class PlaybackService extends Service {
                 player.seekTo(Math.max(0, Math.min(intent.getIntExtra(EXTRA_POSITION, 0), player.getDuration())));
                 publishState();
             }
+        } else if (ACTION_SPEED.equals(action)) {
+            setPlaybackSpeed(intent.getFloatExtra(EXTRA_SPEED, 1f));
         } else if (ACTION_STOP.equals(action)) {
             stopPlayback(true);
         }
@@ -149,6 +154,8 @@ public final class PlaybackService extends Service {
                 if (player != mp) return;
                 prepared = true;
                 requestAudioFocus();
+                try { mp.setPlaybackParams(new android.media.PlaybackParams().setSpeed(currentSpeed)); }
+                catch (Exception ignored) {}
                 mp.start();
                 updateSessionState();
                 updateNotification();
@@ -195,6 +202,15 @@ public final class PlaybackService extends Service {
             //noinspection deprecation
             audioManager.abandonAudioFocus(focusListener);
         }
+    }
+
+    private void setPlaybackSpeed(float speed) {
+        currentSpeed = Math.max(0.5f, Math.min(2f, speed));
+        if (player != null && prepared) {
+            try { player.setPlaybackParams(new android.media.PlaybackParams().setSpeed(currentSpeed)); }
+            catch (Exception ignored) {}
+        }
+        publishState();
     }
 
     private void pausePlayback() {
@@ -246,7 +262,7 @@ public final class PlaybackService extends Service {
                 .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE |
                         PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_STOP |
                         PlaybackStateCompat.ACTION_SEEK_TO)
-                .setState(state, position, player != null && player.isPlaying() ? 1f : 0f)
+                .setState(state, position, currentSpeed)
                 .build());
         mediaSession.setMetadata(new android.support.v4.media.MediaMetadataCompat.Builder()
                 .putString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_TITLE, currentTitle)
@@ -304,6 +320,7 @@ public final class PlaybackService extends Service {
         state.putExtra(EXTRA_PLAYING, playing);
         state.putExtra(EXTRA_ACTIVE, active);
         state.putExtra(EXTRA_AMPLITUDE, playing ? computeAmplitude(position) : 0f);
+        state.putExtra(EXTRA_SPEED, currentSpeed);
         sendBroadcast(state);
         updateSessionState();
     }
