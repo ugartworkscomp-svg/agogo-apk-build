@@ -34,18 +34,6 @@
         </LinearLayout>
         <SeekBar android:id="@+id/mini_player_seek" android:layout_width="match_parent" android:layout_height="28dp" android:max="1000" android:progressTint="@color/accent" android:thumbTint="@color/accent"/>
     </LinearLayout>
-    <LinearLayout android:id="@+id/mini_player" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingStart="16dp" android:paddingEnd="16dp"
-        android:paddingTop="8dp" android:paddingBottom="8dp" android:background="@color/surface_raised" android:visibility="gone">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                <TextView android:id="@+id/mini_player_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="@color/text_primary" android:textSize="13sp"/>
-                <TextView android:id="@+id/mini_player_time" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="00:00 / 00:00" android:textColor="@color/text_secondary" android:textSize="11sp"/>
-            </LinearLayout>
-            <TextView android:id="@+id/mini_player_toggle" android:layout_width="48dp" android:layout_height="44dp" android:gravity="center" android:text="Ⅱ" android:textColor="@color/text_primary" android:textSize="20sp"/>
-        </LinearLayout>
-        <SeekBar android:id="@+id/mini_player_seek" android:layout_width="match_parent" android:layout_height="28dp" android:max="1000" android:progressTint="@color/accent" android:thumbTint="@color/accent"/>
-    </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="68dp"
         android:gravity="center" android:orientation="horizontal" android:paddingStart="12dp"
         android:paddingEnd="12dp" android:background="@color/canvas">
