@@ -4,24 +4,25 @@ Native Java/XML Android client for agogoTTS — Mawu a Chichewa.
 
 ## Implemented in this build
 
-- Java + XML interface with the web dark palette and original bumblebee artwork.
+- Native Java/XML interface with the paper-first theme, companion dark theme, and existing bumblebee PNG artwork.
 - Studio, Library, and Settings navigation.
 - Graphite orb state changes for generation and playback.
 - Online inference through the Render API with FP32 and INT8 selection.
 - Online PCM streaming playback through Android AudioTrack.
-- Complete WAV generation, playback, persistent in-app recordings, search, MediaStore save, and Android share sheet.
+- WAV generation and persistent recordings; Library playback with seek, foreground media notification, lock-screen controls, MediaStore save, and Android share sheet.
 - Offline INT8 inference using the Chichewa G2P and VITS ONNX models.
-- First-use download of the two offline models from the agogoTTS v1.0 GitHub release; downloaded models are retained in app storage for later offline use.
+- Build-time packaging of the verified offline INT8 VITS, neural G2P, and VITS JSON configuration into APK assets; first offline use copies them to app-private storage without network access.
 - ONNX Runtime sessions are reused for subsequent local generations.
 - GitHub Actions debug APK build for ARMv7 and ARM64.
 
 ## Offline model setup
 
-The first offline generation needs an internet connection to download:
+The APK build downloads and SHA-256-verifies these release assets before packaging them:
 - `acoustic_g2p.onnx` (808,335 bytes)
 - `vits_chichewa_int8.onnx` (38,063,398 bytes)
+- `vits_chichewa_int8.onnx.json` (1,223 bytes)
 
-After both files are cached, offline generation uses the on-device INT8 VITS model. FP32 is available only in Online mode.
+On first offline generation, the app copies the bundled ONNX assets into app-private storage for ONNX Runtime. Offline speech does not require an internet connection after installation. The model files are retained between launches and app updates.
 
 ## Build
 
