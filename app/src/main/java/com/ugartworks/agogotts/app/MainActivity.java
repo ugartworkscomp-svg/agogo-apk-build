@@ -19,6 +19,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Switch;
 import android.widget.SeekBar;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -46,7 +47,7 @@ public class MainActivity extends AppCompatActivity {
     private TextView navStudio, navLibrary, navSettings;
     private File latestAudio;
     private View miniPlayer;
-    private TextView miniTitle, miniToggle, miniTime;
+    private TextView miniTitle, miniToggle, miniTime, miniSpeed;
     private SeekBar miniSeek;
     private int miniDurationMs;
     private String playingPath = "";
@@ -81,9 +82,23 @@ public class MainActivity extends AppCompatActivity {
         miniPlayer = findViewById(R.id.mini_player);
         miniTitle = findViewById(R.id.mini_player_title);
         miniToggle = findViewById(R.id.mini_player_toggle);
+        miniSpeed = findViewById(R.id.mini_player_speed);
         miniTime = findViewById(R.id.mini_player_time);
         miniSeek = findViewById(R.id.mini_player_seek);
         miniToggle.setOnClickListener(v -> sendPlaybackAction(PlaybackService.ACTION_TOGGLE, null));
+        miniSpeed.setOnClickListener(v -> {
+            PopupMenu menu = new PopupMenu(this, miniSpeed);
+            float[] speeds = new float[]{0.75f, 1f, 1.25f, 1.5f, 2f};
+            String[] labels = new String[]{"0.75×", "1×", "1.25×", "1.5×", "2×"};
+            for (int i = 0; i < labels.length; i++) {
+                final float selected = speeds[i];
+                menu.getMenu().add(labels[i]).setOnMenuItemClickListener(item -> {
+                    sendPlaybackSpeed(selected);
+                    return true;
+                });
+            }
+            menu.show();
+        });
         miniSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {}
             @Override public void onStartTrackingTouch(SeekBar bar) {}
@@ -133,6 +148,13 @@ public class MainActivity extends AppCompatActivity {
         else startService(intent);
     }
 
+    private void sendPlaybackSpeed(float speed) {
+        Intent intent = new Intent(this, PlaybackService.class).setAction(PlaybackService.ACTION_SPEED);
+        intent.putExtra(PlaybackService.EXTRA_SPEED, speed);
+        if (android.os.Build.VERSION.SDK_INT >= 26) ContextCompat.startForegroundService(this, intent);
+        else startService(intent);
+    }
+
     private void updatePlaybackUi(Intent intent) {
         boolean active = intent.getBooleanExtra(PlaybackService.EXTRA_ACTIVE, false);
         boolean playing = intent.getBooleanExtra(PlaybackService.EXTRA_PLAYING, false);
@@ -146,6 +168,8 @@ public class MainActivity extends AppCompatActivity {
         String title = intent.getStringExtra(PlaybackService.EXTRA_TITLE);
         if (miniTitle != null) miniTitle.setText(title == null ? "agogoTTS audio" : title);
         if (miniToggle != null) miniToggle.setText(playing ? "Ⅱ" : "▶");
+        if (miniSpeed != null) miniSpeed.setText(String.format(java.util.Locale.ROOT, "%.2g×",
+                intent.getFloatExtra(PlaybackService.EXTRA_SPEED, 1f)));
         int position = intent.getIntExtra(PlaybackService.EXTRA_POSITION, 0);
         miniDurationMs = intent.getIntExtra(PlaybackService.EXTRA_DURATION, 0);
         if (miniSeek != null && miniDurationMs > 0) {
