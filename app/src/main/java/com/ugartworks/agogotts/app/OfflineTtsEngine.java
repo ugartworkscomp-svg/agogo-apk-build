@@ -54,6 +54,15 @@ public final class OfflineTtsEngine {
 
     private OfflineTtsEngine() {}
 
+    public static synchronized void prepareBundledModels(Context context,
+                                                           ProgressListener progress) throws Exception {
+        File modelDir = new File(context.getFilesDir(), "models");
+        if (!modelDir.exists() && !modelDir.mkdirs())
+            throw new IllegalStateException("Cannot create the offline model folder.");
+        ensureBundledModel(context, new File(modelDir, G2P_FILE), G2P_BYTES, progress);
+        ensureBundledModel(context, new File(modelDir, VITS_FILE), VITS_BYTES, progress);
+    }
+
     public static synchronized void generate(Context context, String text, File output,
                                               String toneMode, ProgressListener progress) throws Exception {
         File modelDir = new File(context.getFilesDir(), "models");
