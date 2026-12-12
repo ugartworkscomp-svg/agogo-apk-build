@@ -16,10 +16,12 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Switch;
+import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
+import androidx.core.content.ContextCompat;
 
 import org.json.JSONObject;
 
@@ -41,7 +43,15 @@ public class MainActivity extends AppCompatActivity {
     private FrameLayout screenContainer;
     private TextView navStudio, navLibrary, navSettings;
     private File latestAudio;
-    private MediaPlayer player;
+    private View miniPlayer;
+    private TextView miniTitle, miniToggle, miniTime;
+    private SeekBar miniSeek;
+    private int miniDurationMs;
+    private String playingPath = "";
+    private boolean playbackReceiverRegistered;
+    private final android.content.BroadcastReceiver playbackReceiver = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context context, Intent intent) { updatePlaybackUi(intent); }
+    };
     private String latestText = "";
 
     private SharedPreferences prefs() {
@@ -59,6 +69,22 @@ public class MainActivity extends AppCompatActivity {
         getWindow().setStatusBarColor(getColor(R.color.canvas));
         getWindow().setNavigationBarColor(getColor(R.color.canvas));
         setContentView(R.layout.activity_main);
+        miniPlayer = findViewById(R.id.mini_player);
+        miniTitle = findViewById(R.id.mini_player_title);
+        miniToggle = findViewById(R.id.mini_player_toggle);
+        miniTime = findViewById(R.id.mini_player_time);
+        miniSeek = findViewById(R.id.mini_player_seek);
+        miniToggle.setOnClickListener(v -> sendPlaybackAction(PlaybackService.ACTION_TOGGLE, null));
+        miniSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {}
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {
+                if (miniDurationMs > 0) {
+                    int position = (int) (miniDurationMs * (bar.getProgress() / 1000f));
+                    sendPlaybackAction(PlaybackService.ACTION_SEEK, position);
+                }
+            }
+        });
         screenContainer = findViewById(R.id.screen_container);
         navStudio = findViewById(R.id.nav_studio);
         navLibrary = findViewById(R.id.nav_library);
@@ -69,6 +95,56 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.header_action).setOnClickListener(v -> showScreen("settings"));
         showScreen("studio");
         showSplash();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        IntentFilter filter = new IntentFilter(PlaybackService.BROADCAST_STATE);
+        ContextCompat.registerReceiver(this, playbackReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+        playbackReceiverRegistered = true;
+    }
+
+    @Override protected void onStop() {
+        if (playbackReceiverRegistered) {
+            unregisterReceiver(playbackReceiver);
+            playbackReceiverRegistered = false;
+        }
+        super.onStop();
+    }
+
+    private void sendPlaybackAction(String action, Integer position) {
+        Intent intent = new Intent(this, PlaybackService.class).setAction(action);
+        if (position != null) intent.putExtra(PlaybackService.EXTRA_POSITION, position);
+        if (android.os.Build.VERSION.SDK_INT >= 26) ContextCompat.startForegroundService(this, intent);
+        else startService(intent);
+    }
+
+    private void updatePlaybackUi(Intent intent) {
+        boolean active = intent.getBooleanExtra(PlaybackService.EXTRA_ACTIVE, false);
+        boolean playing = intent.getBooleanExtra(PlaybackService.EXTRA_PLAYING, false);
+        if (miniPlayer != null) miniPlayer.setVisibility(active ? View.VISIBLE : View.GONE);
+        if (!active) {
+            playingPath = "";
+            miniDurationMs = 0;
+            return;
+        }
+        playingPath = intent.getStringExtra(PlaybackService.EXTRA_PATH);
+        String title = intent.getStringExtra(PlaybackService.EXTRA_TITLE);
+        if (miniTitle != null) miniTitle.setText(title == null ? "agogoTTS audio" : title);
+        if (miniToggle != null) miniToggle.setText(playing ? "Ⅱ" : "▶");
+        int position = intent.getIntExtra(PlaybackService.EXTRA_POSITION, 0);
+        miniDurationMs = intent.getIntExtra(PlaybackService.EXTRA_DURATION, 0);
+        if (miniSeek != null && miniDurationMs > 0) {
+            miniSeek.setProgress(Math.min(1000, (int) (position * 1000f / miniDurationMs)));
+        }
+        if (miniTime != null) miniTime.setText(formatTime(position) + " / " + formatTime(miniDurationMs));
+        GraphiteOrbView orb = screenContainer == null ? null : screenContainer.findViewById(R.id.graphite_orb);
+        if (orb != null) orb.setState(playing ? GraphiteOrbView.State.SPEAKING : GraphiteOrbView.State.IDLE);
+    }
+
+    private String formatTime(int millis) {
+        int seconds = Math.max(0, millis / 1000);
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60);
     }
 
     private void showSplash() {
@@ -451,26 +527,20 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void playFile(File file, TextView status, GraphiteOrbView orb) {
-        try {
-            if (player != null) { player.release(); player = null; }
-            player = new MediaPlayer();
-            player.setDataSource(file.getAbsolutePath());
-            player.setOnPreparedListener(p -> { p.start(); if (orb != null) orb.setSpeakingAmplitude(0.3f); });
-            player.setOnCompletionListener(p -> {
-                if (orb != null) orb.setSpeakingAmplitude(0f);
-                if (status != null) status.setText("Playback complete");
-            });
-            player.setOnErrorListener((p, what, extra) -> {
-                if (orb != null) orb.setSpeakingAmplitude(0f);
-                if (status != null) status.setText("Could not play this recording.");
-                return true;
-            });
-            player.prepareAsync();
-            if (status != null) status.setText("Preparing playback…");
-        } catch (Exception e) {
-            if (status != null) status.setText("Playback failed: " + e.getMessage());
-            else Toast.makeText(this, "Playback failed", Toast.LENGTH_SHORT).show();
+        if (file == null || !file.isFile()) {
+            if (status != null) status.setText("This recording is no longer available.");
+            return;
         }
+        latestAudio = file;
+        latestText = file.getName().replaceFirst("(?i)\\.(wav|mp3)$", "");
+        Intent intent = new Intent(this, PlaybackService.class)
+                .setAction(PlaybackService.ACTION_PLAY)
+                .putExtra(PlaybackService.EXTRA_PATH, file.getAbsolutePath())
+                .putExtra(PlaybackService.EXTRA_TITLE, latestText);
+        if (android.os.Build.VERSION.SDK_INT >= 26) ContextCompat.startForegroundService(this, intent);
+        else startService(intent);
+        if (status != null) status.setText("Playing from Library");
+        if (orb != null) orb.setState(GraphiteOrbView.State.SPEAKING);
     }
 
     private void saveLatest(TextView status) {
@@ -541,31 +611,90 @@ public class MainActivity extends AppCompatActivity {
         Runnable render = () -> {
             list.removeAllViews();
             File folder = new File(getFilesDir(), "recordings");
-            File[] files = folder.listFiles((dir, name) -> name.toLowerCase(java.util.Locale.ROOT).endsWith(".wav"));
+            File[] files = folder.listFiles((dir, name) -> {
+                String lower = name.toLowerCase(java.util.Locale.ROOT);
+                return lower.endsWith(".wav") || lower.endsWith(".mp3");
+            });
             if (files == null) files = new File[0];
             java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
             String query = search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
             int shown = 0;
             for (File file : files) {
-                String name = file.getName().replaceFirst("(?i)\\.wav$", "");
+                String name = file.getName().replaceFirst("(?i)\\.(wav|mp3)$", "");
                 if (!query.isEmpty() && !name.toLowerCase(java.util.Locale.ROOT).contains(query)) continue;
-                TextView item = new TextView(this);
-                item.setText(name + "\n" + formatBytes(file.length()) + " · " +
-                        android.text.format.DateFormat.format("dd MMM, HH:mm", file.lastModified()));
-                item.setTextColor(getColor(R.color.text_primary));
-                item.setTextSize(13);
-                item.setPadding(dp(15), dp(15), dp(15), dp(15));
-                item.setBackgroundResource(R.drawable.panel_bg);
+
+                LinearLayout row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(10), dp(8), dp(10), dp(8));
+                row.setBackgroundResource(R.drawable.panel_bg);
+
+                TextView play = new TextView(this);
+                play.setText(playingPath.equals(file.getAbsolutePath()) ? "Ⅱ" : "▶");
+                play.setTextColor(getColor(R.color.accent));
+                play.setTextSize(19);
+                play.setGravity(Gravity.CENTER);
+                row.addView(play, new LinearLayout.LayoutParams(dp(44), dp(48)));
+
+                LinearLayout details = new LinearLayout(this);
+                details.setOrientation(LinearLayout.VERTICAL);
+                details.setPadding(dp(8), 0, dp(8), 0);
+                TextView title = new TextView(this);
+                title.setText(name);
+                title.setTextColor(getColor(R.color.text_primary));
+                title.setTextSize(14);
+                title.setMaxLines(1);
+                title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                TextView meta = new TextView(this);
+                meta.setText(android.text.format.DateFormat.format("dd MMM yyyy · HH:mm", file.lastModified()) +
+                        " · " + formatBytes(file.length()));
+                meta.setTextColor(getColor(R.color.text_secondary));
+                meta.setTextSize(11);
+                details.addView(title);
+                details.addView(meta);
+                row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+
+                TextView more = new TextView(this);
+                more.setText("⋮");
+                more.setTextSize(22);
+                more.setGravity(Gravity.CENTER);
+                more.setTextColor(getColor(R.color.text_secondary));
+                row.addView(more, new LinearLayout.LayoutParams(dp(38), dp(48)));
+
                 LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-                params.bottomMargin = dp(9);
-                list.addView(item, params);
-                item.setOnClickListener(v -> {
+                params.bottomMargin = dp(8);
+                list.addView(row, params);
+
+                View.OnClickListener start = v -> {
                     latestAudio = file;
                     latestText = name;
-                    showScreen("studio");
-                    TextView status = findViewById(R.id.generation_status);
-                    if (status != null) status.setText("Selected from Library · " + formatBytes(file.length()));
-                });
+                    if (playingPath.equals(file.getAbsolutePath())) sendPlaybackAction(PlaybackService.ACTION_TOGGLE, null);
+                    else playFile(file, null, null);
+                };
+                play.setOnClickListener(start);
+                title.setOnClickListener(start);
+                meta.setOnClickListener(start);
+                row.setOnClickListener(start);
+                more.setOnClickListener(v -> new AlertDialog.Builder(this)
+                        .setTitle(name)
+                        .setItems(new String[]{"Share audio", "Save to Music", "Delete recording"}, (dialog, which) -> {
+                            latestAudio = file;
+                            latestText = name;
+                            if (which == 0) shareLatest(null);
+                            else if (which == 1) saveLatest(null);
+                            else new AlertDialog.Builder(this)
+                                    .setTitle("Delete recording?")
+                                    .setMessage("This will permanently delete " + name + ".")
+                                    .setNegativeButton("Cancel", null)
+                                    .setPositiveButton("Delete", (d, w) -> {
+                                        if (file.getAbsolutePath().equals(playingPath))
+                                            sendPlaybackAction(PlaybackService.ACTION_STOP, null);
+                                        if (file.delete()) {
+                                            if (latestAudio != null && latestAudio.equals(file)) latestAudio = null;
+                                            render.run();
+                                        } else Toast.makeText(this, "Could not delete recording", Toast.LENGTH_SHORT).show();
+                                    }).show();
+                        }).show());
                 shown++;
             }
             empty.setVisibility(shown == 0 ? View.VISIBLE : View.GONE);
@@ -581,7 +710,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override protected void onDestroy() {
-        if (player != null) { player.release(); player = null; }
         network.shutdown();
         super.onDestroy();
     }
