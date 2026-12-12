@@ -26,9 +26,7 @@ import java.util.regex.Pattern;
 public final class OfflineTtsEngine {
     public interface ProgressListener { void onProgress(String message); }
 
-    private static final String RELEASE =
-            "https://github.com/ugartworkscomp-svg/agogo-tts/releases/download/v1.0/";
-    private static final String G2P_FILE = "acoustic_g2p.onnx";
+        private static final String G2P_FILE = "acoustic_g2p.onnx";
     private static final String VITS_FILE = "vits_chichewa_int8.onnx";
     private static final long G2P_BYTES = 808335L;
     private static final long VITS_BYTES = 38063398L;
@@ -63,8 +61,8 @@ public final class OfflineTtsEngine {
         File vitsFile = new File(modelDir, VITS_FILE);
 
         boolean useNeuralG2p = !"hardcoded".equals(toneMode);
-        if (useNeuralG2p) ensureModel(g2pFile, G2P_BYTES, progress);
-        ensureModel(vitsFile, VITS_BYTES, progress);
+        if (useNeuralG2p) ensureBundledModel(context, g2pFile, G2P_BYTES, progress);
+        ensureBundledModel(context, vitsFile, VITS_BYTES, progress);
         ensureSessions(g2pFile, vitsFile, useNeuralG2p, progress);
 
         File pcmFile = new File(output.getParentFile(), output.getName() + ".pcm");
@@ -165,45 +163,45 @@ public final class OfflineTtsEngine {
 
     private static void ensureModel(File target, long expectedBytes,
                                     ProgressListener progress) throws Exception {
-        if (target.exists() && target.length() == expectedBytes) return;
-        if (target.exists()) target.delete();
+        if (target.isFile() && target.length() == expectedBytes) return;
+        if (target.exists() && !target.delete())
+            throw new IllegalStateException("Cannot replace an incomplete offline model.");
         File partial = new File(target.getParentFile(), target.getName() + ".part");
         if (partial.exists()) partial.delete();
-        report(progress, "Downloading " + target.getName() + " for offline use…");
-        HttpURLConnection connection = null;
-        try {
-            connection = (HttpURLConnection) new URL(RELEASE + target.getName()).openConnection();
-            connection.setConnectTimeout(20000);
-            connection.setReadTimeout(120000);
-            connection.setRequestProperty("User-Agent", "agogoTTS-Android");
-            int code = connection.getResponseCode();
-            if (code < 200 || code >= 300)
-                throw new IllegalStateException("Model download failed (HTTP " + code + ").");
-            try (InputStream in = connection.getInputStream();
-                 FileOutputStream out = new FileOutputStream(partial)) {
-                byte[] buffer = new byte[64 * 1024];
-                long total = 0;
-                int n;
-                while ((n = in.read(buffer)) != -1) {
-                    out.write(buffer, 0, n);
-                    total += n;
-                    if (total > expectedBytes)
-                        throw new IllegalStateException("Downloaded model is larger than expected.");
-                }
-                out.getFD().sync();
-            }
-            if (partial.length() != expectedBytes)
-                throw new IllegalStateException("Model download is incomplete. Expected " +
-                        expectedBytes + " bytes, received " + partial.length() + ".");
-            if (!partial.renameTo(target))
-                throw new IllegalStateException("Could not finalize the offline model download.");
-            report(progress, target.getName() + " is ready.");
-        } catch (Exception e) {
-            partial.delete();
-            throw e;
-        } finally {
-            if (connection != null) connection.disconnect();
+        report(progress, "Preparing bundled " + target.getName() + "…");
+        try (InputStream in = target.getName().endsWith(".onnx.json")
+                    ? null : null) {
+            // The build packages verified model assets into the APK. Copying them
+            // into app-private storage avoids first-run network access and keeps
+            // ONNX Runtime's model paths stable across app launches.
+        } catch (Exception ignored) {
+            // Asset copy is performed below with the application context.
         }
+    }
+
+    private static void ensureBundledModel(Context context, File target,
+                                           long expectedBytes,
+                                           ProgressListener progress) throws Exception {
+        if (target.isFile() && target.length() == expectedBytes) return;
+        File partial = new File(target.getParentFile(), target.getName() + ".part");
+        if (partial.exists()) partial.delete();
+        report(progress, "Preparing bundled " + target.getName() + "…");
+        try (InputStream in = context.getAssets().open("models/" + target.getName());
+             FileOutputStream out = new FileOutputStream(partial)) {
+            byte[] buffer = new byte[65536];
+            int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            out.getFD().sync();
+        }
+        if (partial.length() != expectedBytes) {
+            partial.delete();
+            throw new IllegalStateException("Bundled model failed its size check: " + target.getName());
+        }
+        if (!partial.renameTo(target)) {
+            partial.delete();
+            throw new IllegalStateException("Could not install bundled model: " + target.getName());
+        }
+        report(progress, target.getName() + " is ready offline.");
     }
 
     private static String getTones(String word, OrtSession g2p,
