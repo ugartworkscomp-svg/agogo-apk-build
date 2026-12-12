@@ -551,30 +551,36 @@ public class MainActivity extends AppCompatActivity {
         if (orb != null) orb.setState(GraphiteOrbView.State.SPEAKING);
     }
 
+    private void showPlaybackMessage(TextView status, String message) {
+        if (status != null) status.setText(message);
+        else Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
     private void saveLatest(TextView status) {
         if (latestAudio == null || !latestAudio.exists()) {
-            status.setText("Generate speech before saving it.");
+            showPlaybackMessage(status, "Select a recording before saving it.");
             return;
         }
         try {
+            String extension = latestAudio.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".mp3") ? ".mp3" : ".wav";
+            String mime = extension.equals(".mp3") ? "audio/mpeg" : "audio/wav";
             android.content.ContentValues values = new android.content.ContentValues();
-            values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME,
-                    safeName(latestText) + ".wav");
-            values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "audio/wav");
+            values.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, safeName(latestText) + extension);
+            values.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
             if (android.os.Build.VERSION.SDK_INT >= 29)
                 values.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH,
                         android.os.Environment.DIRECTORY_MUSIC + "/agogoTTS");
-            Uri uri = getContentResolver().insert(
-                    android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values);
+            Uri uri = getContentResolver().insert(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values);
             if (uri == null) throw new IllegalStateException("Android could not create the audio file.");
             try (InputStream in = new java.io.FileInputStream(latestAudio);
                  OutputStream out = getContentResolver().openOutputStream(uri)) {
+                if (out == null) throw new IllegalStateException("Android could not open the destination file.");
                 byte[] b = new byte[16384]; int n;
                 while ((n = in.read(b)) != -1) out.write(b, 0, n);
             }
-            status.setText("Saved to Music/agogoTTS");
+            showPlaybackMessage(status, "Saved to Music/agogoTTS");
         } catch (Exception e) {
-            status.setText("Save failed: " + e.getMessage());
+            showPlaybackMessage(status, "Save failed: " + e.getMessage());
         }
     }
 
@@ -595,20 +601,21 @@ public class MainActivity extends AppCompatActivity {
 
     private void shareLatest(TextView status) {
         if (latestAudio == null || !latestAudio.exists()) {
-            status.setText("Generate speech before sharing it.");
+            showPlaybackMessage(status, "Select a recording before sharing it.");
             return;
         }
         try {
-            Uri uri = FileProvider.getUriForFile(this,
-                    getPackageName() + ".files", latestAudio);
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".files", latestAudio);
+            String mime = latestAudio.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".mp3")
+                    ? "audio/mpeg" : "audio/wav";
             Intent send = new Intent(Intent.ACTION_SEND);
-            send.setType("audio/wav");
+            send.setType(mime);
             send.putExtra(Intent.EXTRA_STREAM, uri);
             send.putExtra(Intent.EXTRA_SUBJECT, "agogoTTS · Mawu a Chichewa");
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(send, "Share Chichewa speech"));
         } catch (Exception e) {
-            status.setText("Sharing failed: " + e.getMessage());
+            showPlaybackMessage(status, "Sharing failed: " + e.getMessage());
         }
     }
 
