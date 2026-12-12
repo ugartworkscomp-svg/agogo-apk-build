@@ -163,6 +163,12 @@ public class MainActivity extends AppCompatActivity {
         if (!active) {
             playingPath = "";
             miniDurationMs = 0;
+            GraphiteOrbView stoppedOrb = screenContainer == null ? null :
+                    screenContainer.findViewById(R.id.graphite_orb);
+            if (stoppedOrb != null) {
+                stoppedOrb.setSpeakingAmplitude(0f);
+                stoppedOrb.setState(GraphiteOrbView.State.IDLE);
+            }
             return;
         }
         playingPath = intent.getStringExtra(PlaybackService.EXTRA_PATH);
