@@ -70,6 +70,13 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(getColor(R.color.canvas));
         getWindow().setNavigationBarColor(getColor(R.color.canvas));
+        boolean darkUi = (getResources().getConfiguration().uiMode &
+                android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        int systemUi = darkUi ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+        if (android.os.Build.VERSION.SDK_INT >= 26 && !darkUi)
+            systemUi |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        getWindow().getDecorView().setSystemUiVisibility(systemUi);
         setContentView(R.layout.activity_main);
         miniPlayer = findViewById(R.id.mini_player);
         miniTitle = findViewById(R.id.mini_player_title);
@@ -97,6 +104,11 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.header_action).setOnClickListener(v -> showScreen("settings"));
         showScreen("studio");
         showSplash();
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission("android.permission.POST_NOTIFICATIONS") !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 510);
+        }
     }
 
     @Override protected void onStart() {
@@ -220,18 +232,25 @@ public class MainActivity extends AppCompatActivity {
         TextView online = root.findViewById(R.id.settings_online);
         TextView fp32 = root.findViewById(R.id.settings_fp32);
         TextView int8 = root.findViewById(R.id.settings_int8);
+        Switch streaming = root.findViewById(R.id.streaming_switch);
+        streaming.setOnCheckedChangeListener((button, checked) ->
+                prefs().edit().putBoolean("streaming_enabled", checked).apply());
         Runnable refreshMode = () -> {
             boolean isOnline = prefs().getBoolean("online_mode", false);
-            String model = prefs().getString("online_model", "FP32");
-            mode.setText(isOnline ? "Online · " + model + " model" : "Offline · INT8 model bundled in this app");
+            String modelName = prefs().getString("online_model", "FP32");
+            mode.setText(isOnline ? "Online · " + modelName + " model" :
+                    "Offline · INT8 model bundled in this app");
             offline.setTextColor(getColor(isOnline ? R.color.text_secondary : R.color.text_primary));
             online.setTextColor(getColor(isOnline ? R.color.text_primary : R.color.text_secondary));
-            fp32.setTextColor(getColor(model.equals("FP32") ? R.color.text_primary : R.color.text_secondary));
-            int8.setTextColor(getColor(model.equals("INT8") ? R.color.text_primary : R.color.text_secondary));
+            fp32.setTextColor(getColor(modelName.equals("FP32") ? R.color.text_primary : R.color.text_secondary));
+            int8.setTextColor(getColor(modelName.equals("INT8") ? R.color.text_primary : R.color.text_secondary));
             fp32.setEnabled(isOnline);
             int8.setEnabled(isOnline);
+            streaming.setEnabled(isOnline);
+            boolean streamEnabled = isOnline && prefs().getBoolean("streaming_enabled", false);
+            if (streaming.isChecked() != streamEnabled) streaming.setChecked(streamEnabled);
         };
-        offline.setOnClickListener(v -> { prefs().edit().putBoolean("online_mode", false).apply(); refreshMode.run(); });
+        offline.setOnClickListener(v -> { prefs().edit().putBoolean("online_mode", false).putBoolean("streaming_enabled", false).apply(); refreshMode.run(); });
         online.setOnClickListener(v -> { prefs().edit().putBoolean("online_mode", true).apply(); refreshMode.run(); });
         fp32.setOnClickListener(v -> { prefs().edit().putString("online_model", "FP32").apply(); refreshMode.run(); });
         int8.setOnClickListener(v -> { prefs().edit().putString("online_model", "INT8").apply(); refreshMode.run(); });
@@ -247,12 +266,6 @@ public class MainActivity extends AppCompatActivity {
         neural.setOnClickListener(v -> { prefs().edit().putString("tone_mode", "neural").apply(); refreshTone.run(); });
         hardcoded.setOnClickListener(v -> { prefs().edit().putString("tone_mode", "hardcoded").apply(); refreshTone.run(); });
         refreshTone.run();
-
-        Switch streaming = root.findViewById(R.id.streaming_switch);
-        boolean onlineMode = prefs().getBoolean("online_mode", false);
-        streaming.setEnabled(onlineMode);
-        streaming.setChecked(onlineMode && prefs().getBoolean("streaming_enabled", false));
-        streaming.setOnCheckedChangeListener((button, checked) -> prefs().edit().putBoolean("streaming_enabled", checked).apply());
 
         TextView light = root.findViewById(R.id.appearance_light);
         TextView dark = root.findViewById(R.id.appearance_dark);
