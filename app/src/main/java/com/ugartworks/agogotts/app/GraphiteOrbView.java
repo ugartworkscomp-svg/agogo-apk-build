@@ -84,9 +84,7 @@ public final class GraphiteOrbView extends View {
         accentPaint.setStyle(Paint.Style.STROKE);
         accentPaint.setStrokeCap(Paint.Cap.ROUND);
         accentPaint.setStrokeWidth(dp(2f));
-        setLayerType(View.LAYER_TYPE_SOFTWARE, null);
-        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
-        setContentDescription("Animated graphite orb");
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
     private float dp(float value) {
@@ -159,7 +157,6 @@ public final class GraphiteOrbView extends View {
     }
 
     @Override protected void onDetachedFromWindow() {
-        removeCallbacks(null);
         lastFrameNanos = 0L;
         super.onDetachedFromWindow();
     }
@@ -194,7 +191,10 @@ public final class GraphiteOrbView extends View {
         if (strokeCount < targetStrokeCount) strokeCount = Math.min(targetStrokeCount, strokeCount + 8);
         else if (strokeCount > targetStrokeCount) strokeCount = Math.max(targetStrokeCount, strokeCount - 20);
         drawOrb(canvas);
-        if (isAttachedToWindow()) postInvalidateOnAnimation();
+        if (isAttachedToWindow()) {
+            if (Runtime.getRuntime().availableProcessors() <= 4) postInvalidateDelayed(33);
+            else postInvalidateOnAnimation();
+        }
     }
 
     private float frameAccumulator;
