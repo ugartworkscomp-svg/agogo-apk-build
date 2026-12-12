@@ -168,7 +168,7 @@ public class MainActivity extends AppCompatActivity {
         String title = intent.getStringExtra(PlaybackService.EXTRA_TITLE);
         if (miniTitle != null) miniTitle.setText(title == null ? "agogoTTS audio" : title);
         if (miniToggle != null) miniToggle.setText(playing ? "Ⅱ" : "▶");
-        if (miniSpeed != null) miniSpeed.setText(String.format(java.util.Locale.ROOT, "%.2g×",
+        if (miniSpeed != null) miniSpeed.setText(String.format(java.util.Locale.ROOT, "%.2f×",
                 intent.getFloatExtra(PlaybackService.EXTRA_SPEED, 1f)));
         int position = intent.getIntExtra(PlaybackService.EXTRA_POSITION, 0);
         miniDurationMs = intent.getIntExtra(PlaybackService.EXTRA_DURATION, 0);
