@@ -291,6 +291,40 @@ public class MainActivity extends AppCompatActivity {
         dark.setOnClickListener(v -> setAppearance("dark", refreshAppearance));
         system.setOnClickListener(v -> setAppearance("system", refreshAppearance));
         refreshAppearance.run();
+
+        Switch reducedMotion = root.findViewById(R.id.reduced_motion_switch);
+        reducedMotion.setChecked(prefs().getBoolean("reduced_motion", false));
+        reducedMotion.setOnCheckedChangeListener((button, checked) ->
+                prefs().edit().putBoolean("reduced_motion", checked).apply());
+
+        TextView storageSummary = root.findViewById(R.id.storage_summary);
+        TextView clearLibrary = root.findViewById(R.id.clear_library);
+        Runnable refreshStorage = () -> {
+            File folder = new File(getFilesDir(), "recordings");
+            File[] files = folder.listFiles((dir, name) -> name.toLowerCase(java.util.Locale.ROOT).endsWith(".wav") ||
+                    name.toLowerCase(java.util.Locale.ROOT).endsWith(".mp3"));
+            long bytes = 0;
+            int count = files == null ? 0 : files.length;
+            if (files != null) for (File file : files) bytes += file.length();
+            storageSummary.setText(count + (count == 1 ? " recording" : " recordings") +
+                    " · " + formatBytes(bytes));
+            clearLibrary.setEnabled(count > 0);
+            clearLibrary.setAlpha(count > 0 ? 1f : 0.45f);
+        };
+        clearLibrary.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle("Clear Library?")
+                .setMessage("All saved recordings in agogoTTS will be permanently deleted.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Clear", (dialog, which) -> {
+                    File folder = new File(getFilesDir(), "recordings");
+                    File[] files = folder.listFiles();
+                    if (playingPath.startsWith(folder.getAbsolutePath() + File.separator))
+                        sendPlaybackAction(PlaybackService.ACTION_STOP, null);
+                    if (files != null) for (File file : files) file.delete();
+                    latestAudio = null;
+                    refreshStorage.run();
+                }).show());
+        refreshStorage.run();
     }
 
     private void setAppearance(String mode, Runnable refresh) {
@@ -313,6 +347,7 @@ public class MainActivity extends AppCompatActivity {
         TextView status = root.findViewById(R.id.generation_status);
         TextView active = root.findViewById(R.id.active_engine);
         GraphiteOrbView orb = root.findViewById(R.id.graphite_orb);
+        orb.setReducedMotion(prefs().getBoolean("reduced_motion", false));
         boolean onlineMode = prefs().getBoolean("online_mode", false);
         String model = prefs().getString("online_model", "FP32");
         String tone = prefs().getString("tone_mode", "neural");
