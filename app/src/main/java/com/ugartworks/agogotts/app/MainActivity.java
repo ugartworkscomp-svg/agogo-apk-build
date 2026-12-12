@@ -1,6 +1,6 @@
 package com.ugartworks.agogotts.app;
 
-import android.app.Activity;
+import androidx.appcompat.app.AppCompatActivity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.MediaPlayer;
@@ -34,7 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class MainActivity extends Activity {
+public class MainActivity extends AppCompatActivity {
     private static final String CLOUD_API = "https://agogotts-cloud-inference.onrender.com";
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -49,6 +49,12 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onCreate(Bundle savedInstanceState) {
+        String appearance = getSharedPreferences("agogo_settings", MODE_PRIVATE)
+                .getString("appearance_mode", "light");
+        androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(
+                "dark".equals(appearance) ? androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES :
+                "system".equals(appearance) ? androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM :
+                androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO);
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(getColor(R.color.canvas));
         getWindow().setNavigationBarColor(getColor(R.color.canvas));
