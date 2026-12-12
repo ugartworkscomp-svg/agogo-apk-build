@@ -11,6 +11,9 @@ import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
+import android.media.MediaMetadata;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -19,8 +22,6 @@ import android.os.Looper;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
-import android.support.v4.media.session.MediaSessionCompat;
-import android.support.v4.media.session.PlaybackStateCompat;
 
 import java.io.File;
 import java.io.RandomAccessFile;
@@ -45,7 +46,7 @@ public final class PlaybackService extends Service {
     private static final int NOTIFICATION_ID = 4107;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private MediaPlayer player;
-    private MediaSessionCompat mediaSession;
+    private MediaSession mediaSession;
     private AudioManager audioManager;
     private AudioFocusRequest focusRequest;
     private String currentPath = "";
@@ -86,8 +87,8 @@ public final class PlaybackService extends Service {
         super.onCreate();
         audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
         createNotificationChannel();
-        mediaSession = new MediaSessionCompat(this, "agogoTTSPlayback");
-        mediaSession.setCallback(new MediaSessionCompat.Callback() {
+        mediaSession = new MediaSession(this, "agogoTTSPlayback");
+        mediaSession.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { resumePlayback(); }
             @Override public void onPause() { pausePlayback(); }
             @Override public void onStop() { stopPlayback(true); }
@@ -98,8 +99,8 @@ public final class PlaybackService extends Service {
                 }
             }
         });
-        mediaSession.setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS |
-                MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        mediaSession.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS |
+                MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
         mediaSession.setActive(true);
     }
 
@@ -245,8 +246,8 @@ public final class PlaybackService extends Service {
         closeAmplitudeReader();
         abandonAudioFocus();
         if (mediaSession != null) {
-            mediaSession.setPlaybackState(new PlaybackStateCompat.Builder()
-                    .setState(PlaybackStateCompat.STATE_STOPPED, 0, 0f).build());
+            mediaSession.setPlaybackState(new PlaybackState.Builder()
+                    .setState(PlaybackState.STATE_STOPPED, 0, 0f).build());
         }
         stopForeground(true);
         publishState();
@@ -255,19 +256,19 @@ public final class PlaybackService extends Service {
 
     private void updateSessionState() {
         if (mediaSession == null) return;
-        int state = player == null || !prepared ? PlaybackStateCompat.STATE_BUFFERING :
-                player.isPlaying() ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED;
+        int state = player == null || !prepared ? PlaybackState.STATE_BUFFERING :
+                player.isPlaying() ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
         long position = player == null || !prepared ? 0 : player.getCurrentPosition();
         mediaSession.setPlaybackState(new PlaybackStateCompat.Builder()
-                .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE |
-                        PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_STOP |
-                        PlaybackStateCompat.ACTION_SEEK_TO)
+                .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE |
+                        PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP |
+                        PlaybackState.ACTION_SEEK_TO)
                 .setState(state, position, currentSpeed)
                 .build());
-        mediaSession.setMetadata(new android.support.v4.media.MediaMetadataCompat.Builder()
-                .putString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_TITLE, currentTitle)
-                .putString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ARTIST, "agogoTTS · Mawu a Chichewa")
-                .putLong(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_DURATION,
+        mediaSession.setMetadata(new MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, currentTitle)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, "agogoTTS · Mawu a Chichewa")
+                .putLong(MediaMetadata.METADATA_KEY_DURATION,
                         player != null && prepared ? player.getDuration() : 0).build());
     }
 
@@ -294,7 +295,7 @@ public final class PlaybackService extends Service {
                         playing ? "Pause" : "Play", togglePending))
                 .addAction(new NotificationCompat.Action(android.R.drawable.ic_menu_close_clear_cancel,
                         "Stop", stopPending))
-                .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
+                .setStyle(new Notification.MediaStyle()
                         .setMediaSession(mediaSession.getSessionToken())
                         .setShowActionsInCompactView(0, 1))
                 .build();
