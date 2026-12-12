@@ -679,15 +679,15 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void saveLatest(TextView status) {
+        if (latestAudio == null || !latestAudio.exists()) {
+            showPlaybackMessage(status, "Select a recording before saving it.");
+            return;
+        }
         if (android.os.Build.VERSION.SDK_INT < 29 &&
                 checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE") !=
                         android.content.pm.PackageManager.PERMISSION_GRANTED) {
             pendingSavePermission = true;
             requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"}, 511);
-            return;
-        }
-        if (latestAudio == null || !latestAudio.exists()) {
-            showPlaybackMessage(status, "Select a recording before saving it.");
             return;
         }
         try {
