@@ -22,7 +22,7 @@ The APK build downloads and SHA-256-verifies these release assets before packagi
 - `vits_chichewa_int8.onnx` (38,063,398 bytes)
 - `vits_chichewa_int8.onnx.json` (1,223 bytes)
 
-On first offline generation, the app copies the bundled ONNX assets into app-private storage for ONNX Runtime. Offline speech does not require an internet connection after installation. The model files are retained between launches and app updates.
+On first launch, the app copies the bundled ONNX assets into app-private storage in the background for ONNX Runtime. Offline speech does not require an internet connection after installation. Per-model bundle markers preserve unchanged model files across app updates and trigger replacement only when the bundled model version changes.
 
 ## Build
 
