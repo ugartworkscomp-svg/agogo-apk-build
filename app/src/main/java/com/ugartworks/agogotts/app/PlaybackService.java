@@ -288,7 +288,7 @@ public final class PlaybackService extends Service {
                 .setContentText("agogoTTS · Mawu a Chichewa")
                 .setContentIntent(contentPending)
                 .setOnlyAlertOnce(true)
-                .setOngoing(playing)
+                .setOngoing(player != null)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .addAction(new Notification.Action.Builder(
                         android.graphics.drawable.Icon.createWithResource(this,
