@@ -143,6 +143,7 @@ public class MainActivity extends AppCompatActivity {
         IntentFilter filter = new IntentFilter(PlaybackService.BROADCAST_STATE);
         ContextCompat.registerReceiver(this, playbackReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
         playbackReceiverRegistered = true;
+        startService(new Intent(this, PlaybackService.class).setAction(PlaybackService.ACTION_QUERY));
     }
 
     @Override protected void onStop() {
