@@ -221,6 +221,14 @@ public class MainActivity extends AppCompatActivity {
         navStudio.setTextColor(getColor(screen.equals("studio") ? R.color.accent : R.color.text_secondary));
         navLibrary.setTextColor(getColor(screen.equals("library") ? R.color.accent : R.color.text_secondary));
         navSettings.setTextColor(getColor(screen.equals("settings") ? R.color.accent : R.color.text_secondary));
+        int selectedTint = getColor(R.color.accent);
+        int normalTint = getColor(R.color.text_secondary);
+        navStudio.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(
+                screen.equals("studio") ? selectedTint : normalTint));
+        navLibrary.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(
+                screen.equals("library") ? selectedTint : normalTint));
+        navSettings.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(
+                screen.equals("settings") ? selectedTint : normalTint));
         if (screen.equals("studio")) bindStudio(content);
         if (screen.equals("settings")) bindSettings(content);
         if (screen.equals("library")) bindLibrary(content);
