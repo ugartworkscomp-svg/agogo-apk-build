@@ -122,6 +122,15 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.header_action).setOnClickListener(v -> showScreen("settings"));
         showScreen("studio");
         showSplash();
+        network.execute(() -> {
+            try {
+                OfflineTtsEngine.prepareBundledModels(getApplicationContext(), message -> {});
+            } catch (Exception error) {
+                runOnUiThread(() -> Toast.makeText(this,
+                        "Offline speech assets could not be prepared: " + error.getMessage(),
+                        Toast.LENGTH_LONG).show());
+            }
+        });
         if (android.os.Build.VERSION.SDK_INT >= 33 &&
                 checkSelfPermission("android.permission.POST_NOTIFICATIONS") !=
                         android.content.pm.PackageManager.PERMISSION_GRANTED) {
