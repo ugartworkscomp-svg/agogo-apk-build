@@ -15,6 +15,9 @@
       android:hint="Lembani mawu anu apa..." android:inputType="textMultiLine|textCapSentences"
       android:padding="16dp" android:textColor="@color/text_primary"
       android:textColorHint="@color/text_secondary" android:textSize="16sp"/>
+  <TextView android:id="@+id/text_stats" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:layout_marginTop="5dp" android:gravity="end" android:text="0 words · 0 characters"
+      android:textColor="@color/text_secondary" android:textSize="11sp"/>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
       android:layout_marginTop="18dp" android:text="TRY TEXT" android:textColor="@color/text_secondary"
       android:textSize="10sp" android:letterSpacing="0.12"/>
