@@ -259,7 +259,7 @@ public final class PlaybackService extends Service {
         int state = player == null || !prepared ? PlaybackState.STATE_BUFFERING :
                 player.isPlaying() ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
         long position = player == null || !prepared ? 0 : player.getCurrentPosition();
-        mediaSession.setPlaybackState(new PlaybackStateCompat.Builder()
+        mediaSession.setPlaybackState(new PlaybackState.Builder()
                 .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE |
                         PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP |
                         PlaybackState.ACTION_SEEK_TO)
