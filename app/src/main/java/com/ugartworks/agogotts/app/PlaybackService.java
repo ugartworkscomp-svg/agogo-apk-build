@@ -53,7 +53,7 @@ public final class PlaybackService extends Service {
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
             publishState();
-            if (player != null && prepared && player.isPlaying()) handler.postDelayed(this, 400);
+            if (player != null) handler.postDelayed(this, 650);
         }
     };
 
@@ -250,10 +250,14 @@ public final class PlaybackService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         PendingIntent stopPending = PendingIntent.getService(this, 2, stop,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent openApp = new Intent(this, MainActivity.class);
+        PendingIntent contentPending = PendingIntent.getActivity(this, 3, openApp,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_launcher_bee)
                 .setContentTitle(currentTitle)
                 .setContentText("agogoTTS · Mawu a Chichewa")
+                .setContentIntent(contentPending)
                 .setOnlyAlertOnce(true)
                 .setOngoing(playing)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
