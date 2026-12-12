@@ -1,0 +1,320 @@
+package com.ugartworks.agogotts.app;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+
+import androidx.annotation.Nullable;
+import androidx.core.app.NotificationCompat;
+import androidx.media.session.MediaButtonReceiver;
+import android.support.v4.media.session.MediaSessionCompat;
+import android.support.v4.media.session.PlaybackStateCompat;
+
+import java.io.File;
+
+public final class PlaybackService extends Service {
+    public static final String ACTION_PLAY = "com.ugartworks.agogotts.PLAY";
+    public static final String ACTION_TOGGLE = "com.ugartworks.agogotts.TOGGLE";
+    public static final String ACTION_STOP = "com.ugartworks.agogotts.STOP";
+    public static final String ACTION_SEEK = "com.ugartworks.agogotts.SEEK";
+    public static final String BROADCAST_STATE = "com.ugartworks.agogotts.PLAYBACK_STATE";
+    public static final String EXTRA_PATH = "path";
+    public static final String EXTRA_TITLE = "title";
+    public static final String EXTRA_POSITION = "position";
+    public static final String EXTRA_DURATION = "duration";
+    public static final String EXTRA_PLAYING = "playing";
+    public static final String EXTRA_ACTIVE = "active";
+
+    private static final String CHANNEL_ID = "agogo_audio_playback";
+    private static final int NOTIFICATION_ID = 4107;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private MediaPlayer player;
+    private MediaSessionCompat mediaSession;
+    private AudioManager audioManager;
+    private AudioFocusRequest focusRequest;
+    private String currentPath = "";
+    private String currentTitle = "agogoTTS audio";
+    private boolean prepared;
+    private boolean pausedByFocus;
+
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            publishState();
+            if (player != null && prepared && player.isPlaying()) handler.postDelayed(this, 400);
+        }
+    };
+
+    private final AudioManager.OnAudioFocusChangeListener focusListener = change -> {
+        if (change == AudioManager.AUDIOFOCUS_LOSS ||
+                change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) {
+            if (player != null && player.isPlaying()) {
+                pausedByFocus = true;
+                pausePlayback();
+            }
+        } else if (change == AudioManager.AUDIOFOCUS_GAIN && pausedByFocus) {
+            pausedByFocus = false;
+            resumePlayback();
+        }
+    };
+
+    @Override public void onCreate() {
+        super.onCreate();
+        audioManager = (AudioManager) getSystemService(AUDIO_SERVICE);
+        createNotificationChannel();
+        mediaSession = new MediaSessionCompat(this, "agogoTTSPlayback");
+        mediaSession.setCallback(new MediaSessionCompat.Callback() {
+            @Override public void onPlay() { resumePlayback(); }
+            @Override public void onPause() { pausePlayback(); }
+            @Override public void onStop() { stopPlayback(true); }
+            @Override public void onSeekTo(long position) {
+                if (player != null && prepared) {
+                    player.seekTo((int) Math.max(0, Math.min(position, player.getDuration())));
+                    publishState();
+                }
+            }
+        });
+        mediaSession.setFlags(MediaSessionCompat.FLAG_HANDLES_MEDIA_BUTTONS |
+                MediaSessionCompat.FLAG_HANDLES_TRANSPORT_CONTROLS);
+        mediaSession.setActive(true);
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent == null ? null : intent.getAction();
+        if (ACTION_PLAY.equals(action)) {
+            String path = intent.getStringExtra(EXTRA_PATH);
+            String title = intent.getStringExtra(EXTRA_TITLE);
+            if (path != null) startPlayback(path, title);
+        } else if (ACTION_TOGGLE.equals(action)) {
+            if (player != null && prepared && player.isPlaying()) pausePlayback();
+            else resumePlayback();
+        } else if (ACTION_SEEK.equals(action)) {
+            if (player != null && prepared) {
+                player.seekTo(Math.max(0, Math.min(intent.getIntExtra(EXTRA_POSITION, 0), player.getDuration())));
+                publishState();
+            }
+        } else if (ACTION_STOP.equals(action)) {
+            stopPlayback(true);
+        }
+        return START_NOT_STICKY;
+    }
+
+    private void startPlayback(String path, String title) {
+        File file = new File(path);
+        if (!file.isFile()) {
+            stopPlayback(true);
+            return;
+        }
+        currentPath = file.getAbsolutePath();
+        currentTitle = title == null || title.trim().isEmpty() ? file.getName() : title;
+        prepared = false;
+        if (player != null) {
+            try { player.stop(); } catch (Exception ignored) {}
+            player.release();
+            player = null;
+        }
+        startForeground(NOTIFICATION_ID, buildNotification(false));
+        MediaPlayer next = new MediaPlayer();
+        player = next;
+        try {
+            next.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            next.setWakeMode(this, android.os.PowerManager.PARTIAL_WAKE_LOCK);
+            next.setDataSource(this, Uri.fromFile(file));
+            next.setOnPreparedListener(mp -> {
+                if (player != mp) return;
+                prepared = true;
+                requestAudioFocus();
+                mp.start();
+                updateSessionState();
+                updateNotification();
+                handler.removeCallbacks(ticker);
+                handler.post(ticker);
+                publishState();
+            });
+            next.setOnCompletionListener(mp -> stopPlayback(true));
+            next.setOnErrorListener((mp, what, extra) -> {
+                stopPlayback(true);
+                return true;
+            });
+            next.prepareAsync();
+            updateSessionState();
+            publishState();
+        } catch (Exception e) {
+            stopPlayback(true);
+        }
+    }
+
+    private void requestAudioFocus() {
+        if (audioManager == null) return;
+        if (Build.VERSION.SDK_INT >= 26) {
+            AudioAttributes attributes = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build();
+            focusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attributes)
+                    .setOnAudioFocusChangeListener(focusListener, handler)
+                    .setWillPauseWhenDucked(true).build();
+            audioManager.requestAudioFocus(focusRequest);
+        } else {
+            //noinspection deprecation
+            audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN);
+        }
+    }
+
+    private void abandonAudioFocus() {
+        if (audioManager == null) return;
+        if (Build.VERSION.SDK_INT >= 26 && focusRequest != null)
+            audioManager.abandonAudioFocusRequest(focusRequest);
+        else {
+            //noinspection deprecation
+            audioManager.abandonAudioFocus(focusListener);
+        }
+    }
+
+    private void pausePlayback() {
+        if (player != null && prepared && player.isPlaying()) {
+            player.pause();
+            updateSessionState();
+            updateNotification();
+            publishState();
+        }
+    }
+
+    private void resumePlayback() {
+        if (player != null && prepared && !player.isPlaying()) {
+            requestAudioFocus();
+            player.start();
+            updateSessionState();
+            updateNotification();
+            handler.removeCallbacks(ticker);
+            handler.post(ticker);
+            publishState();
+        }
+    }
+
+    private void stopPlayback(boolean stopService) {
+        handler.removeCallbacks(ticker);
+        if (player != null) {
+            try { player.stop(); } catch (Exception ignored) {}
+            player.release();
+            player = null;
+        }
+        prepared = false;
+        abandonAudioFocus();
+        if (mediaSession != null) {
+            mediaSession.setPlaybackState(new PlaybackStateCompat.Builder()
+                    .setState(PlaybackStateCompat.STATE_STOPPED, 0, 0f).build());
+        }
+        stopForeground(true);
+        publishState();
+        if (stopService) stopSelf();
+    }
+
+    private void updateSessionState() {
+        if (mediaSession == null) return;
+        int state = player == null || !prepared ? PlaybackStateCompat.STATE_BUFFERING :
+                player.isPlaying() ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED;
+        long position = player == null || !prepared ? 0 : player.getCurrentPosition();
+        mediaSession.setPlaybackState(new PlaybackStateCompat.Builder()
+                .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE |
+                        PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_STOP |
+                        PlaybackStateCompat.ACTION_SEEK_TO)
+                .setState(state, position, player != null && player.isPlaying() ? 1f : 0f)
+                .build());
+        mediaSession.setMetadata(new android.support.v4.media.MediaMetadataCompat.Builder()
+                .putString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_TITLE, currentTitle)
+                .putString(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_ARTIST, "agogoTTS · Mawu a Chichewa")
+                .putLong(android.support.v4.media.MediaMetadataCompat.METADATA_KEY_DURATION,
+                        player != null && prepared ? player.getDuration() : 0).build());
+    }
+
+    private Notification buildNotification(boolean playing) {
+        Intent toggle = new Intent(this, PlaybackService.class).setAction(ACTION_TOGGLE);
+        Intent stop = new Intent(this, PlaybackService.class).setAction(ACTION_STOP);
+        PendingIntent togglePending = PendingIntent.getService(this, 1, toggle,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent stopPending = PendingIntent.getService(this, 2, stop,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_launcher_bee)
+                .setContentTitle(currentTitle)
+                .setContentText("agogoTTS · Mawu a Chichewa")
+                .setOnlyAlertOnce(true)
+                .setOngoing(playing)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .addAction(new NotificationCompat.Action(
+                        playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play,
+                        playing ? "Pause" : "Play", togglePending))
+                .addAction(new NotificationCompat.Action(android.R.drawable.ic_menu_close_clear_cancel,
+                        "Stop", stopPending))
+                .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
+                        .setMediaSession(mediaSession.getSessionToken())
+                        .setShowActionsInCompactView(0, 1))
+                .build();
+    }
+
+    private void updateNotification() {
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager != null) manager.notify(NOTIFICATION_ID,
+                buildNotification(player != null && prepared && player.isPlaying()));
+    }
+
+    private void publishState() {
+        Intent state = new Intent(BROADCAST_STATE);
+        state.setPackage(getPackageName());
+        boolean active = player != null;
+        int position = active && prepared ? player.getCurrentPosition() : 0;
+        int duration = active && prepared ? player.getDuration() : 0;
+        boolean playing = active && prepared && player.isPlaying();
+        state.putExtra(EXTRA_PATH, currentPath);
+        state.putExtra(EXTRA_TITLE, currentTitle);
+        state.putExtra(EXTRA_POSITION, position);
+        state.putExtra(EXTRA_DURATION, duration);
+        state.putExtra(EXTRA_PLAYING, playing);
+        state.putExtra(EXTRA_ACTIVE, active);
+        sendBroadcast(state);
+        updateSessionState();
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
+                    "agogoTTS audio playback", NotificationManager.IMPORTANCE_LOW);
+            channel.setDescription("Playback controls for saved Chichewa speech");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) manager.createNotificationChannel(channel);
+        }
+    }
+
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        // Playback intentionally continues when the app is swiped away.
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Nullable @Override public IBinder onBind(Intent intent) { return null; }
+
+    @Override public void onDestroy() {
+        stopPlayback(false);
+        if (mediaSession != null) {
+            mediaSession.setActive(false);
+            mediaSession.release();
+            mediaSession = null;
+        }
+        super.onDestroy();
+    }
+}
