@@ -23,10 +23,14 @@ android {
 
 dependencies {
     implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.media:media:1.7.0'
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.19.2'
 }
 
 def generatedBeeRes = layout.buildDirectory.dir("generated/agogoBeeRes")
+def generatedOfflineAssets = layout.buildDirectory.dir("generated/agogoOfflineAssets")
+android.sourceSets.main.assets.srcDir(generatedOfflineAssets)
 def beeBase64File = file("src/main/assets/bee_launcher.png.base64")
 
 android.sourceSets.main.res.srcDir(generatedBeeRes)
@@ -41,6 +45,63 @@ tasks.register("generateBeeLauncherResource") {
     }
 }
 
+tasks.register("downloadOfflineModels") {
+    outputs.files(
+        generatedOfflineAssets.map { it.file("models/acoustic_g2p.onnx") },
+        generatedOfflineAssets.map { it.file("models/vits_chichewa_int8.onnx") },
+        generatedOfflineAssets.map { it.file("models/vits_chichewa_int8.onnx.json") }
+    )
+    doLast {
+        def root = generatedOfflineAssets.get().asFile
+        def models = [
+            ["acoustic_g2p.onnx",
+             "https://github.com/ugartworkscomp-svg/agogo-tts/releases/download/v1.0/acoustic_g2p.onnx",
+             "97a9ea6703ead93245c39d2e6d6b4c863b20a61b480e6ef4c10f3824d97f50fe"],
+            ["vits_chichewa_int8.onnx",
+             "https://github.com/ugartworkscomp-svg/agogo-tts/releases/download/v1.0/vits_chichewa_int8.onnx",
+             "0115fd70497f2b876b450869ab53cb0430692f890df1c0d55e007e89bbb7e258"],
+            ["vits_chichewa_int8.onnx.json",
+             "https://github.com/ugartworkscomp-svg/agogo-tts/releases/download/v1.0/vits_chichewa_int8.onnx.json",
+             "fd894142cf5500075569ea2bc8aa552e93c63b410a2f6f514e1478cad60b3a24"]
+        ]
+        models.each { model ->
+            def output = new File(root, "models/" + model[0])
+            output.parentFile.mkdirs()
+            def valid = output.isFile()
+            if (valid) {
+                def digest = java.security.MessageDigest.getInstance("SHA-256")
+                output.withInputStream { stream ->
+                    byte[] buffer = new byte[65536]
+                    int n
+                    while ((n = stream.read(buffer)) > 0) digest.update(buffer, 0, n)
+                }
+                valid = digest.digest().encodeHex().toString() == model[2]
+            }
+            if (!valid) {
+                output.delete()
+                def connection = new URL(model[1]).openConnection()
+                connection.connectTimeout = 30000
+                connection.readTimeout = 180000
+                connection.setRequestProperty("User-Agent", "agogoTTS-Android-build")
+                connection.inputStream.withCloseable { input ->
+                    output.withOutputStream { out -> input.transferTo(out) }
+                }
+                def digest = java.security.MessageDigest.getInstance("SHA-256")
+                output.withInputStream { stream ->
+                    byte[] buffer = new byte[65536]
+                    int n
+                    while ((n = stream.read(buffer)) > 0) digest.update(buffer, 0, n)
+                }
+                def actual = digest.digest().encodeHex().toString()
+                if (actual != model[2]) {
+                    output.delete()
+                    throw new GradleException("SHA-256 verification failed for " + model[0])
+                }
+            }
+        }
+    }
+}
+
 tasks.named("preBuild").configure {
-    dependsOn("generateBeeLauncherResource")
+    dependsOn("generateBeeLauncherResource", "downloadOfflineModels")
 }
