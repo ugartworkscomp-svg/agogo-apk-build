@@ -153,7 +153,10 @@ public class MainActivity extends AppCompatActivity {
         }
         if (miniTime != null) miniTime.setText(formatTime(position) + " / " + formatTime(miniDurationMs));
         GraphiteOrbView orb = screenContainer == null ? null : screenContainer.findViewById(R.id.graphite_orb);
-        if (orb != null) orb.setState(playing ? GraphiteOrbView.State.SPEAKING : GraphiteOrbView.State.IDLE);
+        if (orb != null) {
+            orb.setState(playing ? GraphiteOrbView.State.SPEAKING : GraphiteOrbView.State.IDLE);
+            orb.setSpeakingAmplitude(playing ? intent.getFloatExtra(PlaybackService.EXTRA_AMPLITUDE, 0f) : 0f);
+        }
     }
 
     private String formatTime(int millis) {
@@ -453,7 +456,10 @@ public class MainActivity extends AppCompatActivity {
                                         .setBufferSizeInBytes(bufferSize)
                                         .setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
                                 liveTrack.play();
-                                main.post(() -> { status.setText("Streaming speech · playing as it arrives…"); orb.setSpeakingAmplitude(0.28f); });
+                                main.post(() -> {
+                                    status.setText("Streaming speech · playing as it arrives…");
+                                    orb.setState(GraphiteOrbView.State.SPEAKING);
+                                });
                             }
                             int written = 0;
                             while (written < n) {
@@ -462,6 +468,8 @@ public class MainActivity extends AppCompatActivity {
                                 if (count < 0) throw new IllegalStateException("Live audio playback failed (" + count + ").");
                                 written += count;
                             }
+                            float level = pcmAmplitude(buffer, n);
+                            main.post(() -> orb.setSpeakingAmplitude(level));
                         }
                         if (carry >= 0) throw new IllegalStateException("The audio stream ended with an incomplete PCM sample.");
                     }
@@ -516,6 +524,18 @@ public class MainActivity extends AppCompatActivity {
                 if (connection != null) connection.disconnect();
             }
         });
+    }
+
+    private float pcmAmplitude(byte[] pcm, int length) {
+        if (pcm == null || length < 2) return 0f;
+        double sum = 0d;
+        int count = length / 2;
+        for (int i = 0; i + 1 < length; i += 2) {
+            short sample = (short) ((pcm[i] & 0xff) | (pcm[i + 1] << 8));
+            double value = sample / 32768d;
+            sum += value * value;
+        }
+        return count == 0 ? 0f : (float) Math.min(1d, Math.sqrt(sum / count) * 2.6d);
     }
 
     private void writeWav(File pcm, File wav, int sampleRate) throws Exception {
