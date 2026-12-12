@@ -8,6 +8,9 @@ import ai.onnxruntime.OrtSession;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.BufferedReader;
+import java.io.FileReader;
+import java.nio.charset.StandardCharsets;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
@@ -26,6 +29,7 @@ public final class OfflineTtsEngine {
 
         private static final String G2P_FILE = "acoustic_g2p.onnx";
     private static final String VITS_FILE = "vits_chichewa_int8.onnx";
+    private static final String MODEL_BUNDLE_VERSION = "v1.0";
     private static final long G2P_BYTES = 808335L;
     private static final long VITS_BYTES = 38063398L;
     private static final int SAMPLE_RATE = 22050;
@@ -162,7 +166,16 @@ public final class OfflineTtsEngine {
     private static void ensureBundledModel(Context context, File target,
                                            long expectedBytes,
                                            ProgressListener progress) throws Exception {
-        if (target.isFile() && target.length() == expectedBytes) return;
+        File versionFile = new File(target.getParentFile(), target.getName() + ".version");
+        String installedVersion = "";
+        if (versionFile.isFile()) {
+            try (BufferedReader reader = new BufferedReader(new FileReader(versionFile))) {
+                installedVersion = reader.readLine();
+            } catch (Exception ignored) {}
+        }
+        if (target.isFile() && target.length() == expectedBytes &&
+                MODEL_BUNDLE_VERSION.equals(installedVersion)) return;
+
         File partial = new File(target.getParentFile(), target.getName() + ".part");
         if (partial.exists()) partial.delete();
         report(progress, "Preparing bundled " + target.getName() + "…");
@@ -180,6 +193,10 @@ public final class OfflineTtsEngine {
         if (!partial.renameTo(target)) {
             partial.delete();
             throw new IllegalStateException("Could not install bundled model: " + target.getName());
+        }
+        try (FileOutputStream marker = new FileOutputStream(versionFile)) {
+            marker.write(MODEL_BUNDLE_VERSION.getBytes(StandardCharsets.UTF_8));
+            marker.getFD().sync();
         }
         report(progress, target.getName() + " is ready offline.");
     }
