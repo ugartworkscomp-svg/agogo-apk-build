@@ -52,6 +52,7 @@ public class MainActivity extends AppCompatActivity {
     private int miniDurationMs;
     private String playingPath = "";
     private boolean playbackReceiverRegistered;
+    private boolean pendingSavePermission;
     private final android.content.BroadcastReceiver playbackReceiver = new android.content.BroadcastReceiver() {
         @Override public void onReceive(android.content.Context context, Intent intent) { updatePlaybackUi(intent); }
     };
@@ -670,6 +671,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void saveLatest(TextView status) {
+        if (android.os.Build.VERSION.SDK_INT < 29 &&
+                checkSelfPermission("android.permission.WRITE_EXTERNAL_STORAGE") !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingSavePermission = true;
+            requestPermissions(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"}, 511);
+            return;
+        }
         if (latestAudio == null || !latestAudio.exists()) {
             showPlaybackMessage(status, "Select a recording before saving it.");
             return;
@@ -839,6 +847,19 @@ public class MainActivity extends AppCompatActivity {
             @Override public void afterTextChanged(android.text.Editable s) {}
         });
         render.run();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 511 && pendingSavePermission) {
+            pendingSavePermission = false;
+            if (grantResults.length > 0 &&
+                    grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                saveLatest(null);
+            } else {
+                showPlaybackMessage(null, "Storage permission is required to save recordings on this Android version.");
+            }
+        }
     }
 
     @Override protected void onDestroy() {
