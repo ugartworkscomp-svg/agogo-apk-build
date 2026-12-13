@@ -82,7 +82,7 @@ public final class OfflineTtsEngine {
             int totalChunks = 0;
             for (String sentence : sentences) {
                 String trimmed = sentence.trim();
-                if (!trimmed.isEmpty()) totalChunks += (trimmed.split("\\s+").length + 9) / 10;
+                if (!trimmed.isEmpty()) totalChunks += (trimmed.split("\\s+").length + 2) / 3;
             }
             int completed = 0;
             for (String sentence : sentences) {
@@ -90,8 +90,8 @@ public final class OfflineTtsEngine {
                 String[] words = sentence.trim().split("\\s+");
                 // Bound each VITS request so long input cannot create a huge native tensor
                 // or a large Java-side audio buffer on low-memory Android devices.
-                for (int start = 0; start < words.length; start += 10) {
-                    int end = Math.min(words.length, start + 10);
+                for (int start = 0; start < words.length; start += 3) {
+                    int end = Math.min(words.length, start + 3);
                     StringBuilder toned = new StringBuilder();
                     for (int w = start; w < end; w++) {
                         if (toned.length() > 0) toned.append(' ');
@@ -116,8 +116,7 @@ public final class OfflineTtsEngine {
                         feeds.put("input_lengths", inputLengths);
                         feeds.put("scales", scaleTensor);
                         try (OrtSession.Result result = sharedVitsSession.run(feeds)) {
-                            float[] chunkAudio = flattenFloats(result.get(0).getValue());
-                            appendNormalizedWithFade(pcmOut, chunkAudio);
+                            appendNormalizedWithFade(pcmOut, result.get(0).getValue());
                         }
                     }
                     pcmOut.write(new byte[(int) (SAMPLE_RATE * 0.12) * 2]);
@@ -321,30 +320,77 @@ public final class OfflineTtsEngine {
     }
 
     private static void appendNormalizedWithFade(OutputStream target,
-                                                 float[] audio) throws Exception {
-        float peak = 0f;
-        for (float sample : audio) peak = Math.max(peak, Math.abs(sample));
+                                                 Object audio) throws Exception {
+        int totalSamples = countFloats(audio);
+        if (totalSamples <= 0) return;
+        float peak = maxAbs(audio);
         float gain = peak > 0f ? 0.95f / peak : 1f;
-        int fade = (int) (SAMPLE_RATE * 0.08);
-        byte[] buffer = new byte[8192];
-        int offset = 0;
-        for (int i = 0; i < audio.length; i++) {
+        PcmWriteState state = new PcmWriteState(target, gain, totalSamples);
+        writePcmValues(audio, state);
+        if (state.offset > 0) target.write(state.buffer, 0, state.offset);
+    }
+
+    private static float maxAbs(Object value) {
+        float peak = 0f;
+        if (value instanceof float[]) {
+            for (float sample : (float[]) value) peak = Math.max(peak, Math.abs(sample));
+            return peak;
+        }
+        if (value != null && value.getClass().isArray()) {
+            int n = java.lang.reflect.Array.getLength(value);
+            for (int i = 0; i < n; i++)
+                peak = Math.max(peak, maxAbs(java.lang.reflect.Array.get(value, i)));
+            return peak;
+        }
+        throw new IllegalStateException("Unexpected VITS output tensor.");
+    }
+
+    private static void writePcmValues(Object value, PcmWriteState state) throws Exception {
+        if (value instanceof float[]) {
+            for (float sample : (float[]) value) state.write(sample);
+            return;
+        }
+        if (value != null && value.getClass().isArray()) {
+            int n = java.lang.reflect.Array.getLength(value);
+            for (int i = 0; i < n; i++)
+                writePcmValues(java.lang.reflect.Array.get(value, i), state);
+            return;
+        }
+        throw new IllegalStateException("Unexpected VITS output tensor.");
+    }
+
+    private static final class PcmWriteState {
+        final OutputStream target;
+        final float gain;
+        final long totalSamples;
+        final byte[] buffer = new byte[8192];
+        int offset;
+        long index;
+
+        PcmWriteState(OutputStream target, float gain, long totalSamples) {
+            this.target = target;
+            this.gain = gain;
+            this.totalSamples = totalSamples;
+        }
+
+        void write(float value) throws Exception {
             float envelope = 1f;
-            if (audio.length > fade * 2) {
-                if (i < fade) envelope = (float) i / fade;
-                else if (i >= audio.length - fade)
-                    envelope = (float) (audio.length - 1 - i) / fade;
+            int fade = (int) (SAMPLE_RATE * 0.08);
+            if (totalSamples > fade * 2L) {
+                if (index < fade) envelope = (float) index / fade;
+                else if (index >= totalSamples - fade)
+                    envelope = (float) (totalSamples - 1 - index) / fade;
             }
-            float sample = Math.max(-1f, Math.min(1f, audio[i] * gain * envelope));
+            float sample = Math.max(-1f, Math.min(1f, value * gain * envelope));
             short pcm = (short) Math.round(sample * 32767f);
             buffer[offset++] = (byte) (pcm & 0xff);
             buffer[offset++] = (byte) ((pcm >> 8) & 0xff);
+            index++;
             if (offset == buffer.length) {
                 target.write(buffer, 0, offset);
                 offset = 0;
             }
         }
-        if (offset > 0) target.write(buffer, 0, offset);
     }
 
     private static void writeWav(File pcm, File output) throws Exception {
