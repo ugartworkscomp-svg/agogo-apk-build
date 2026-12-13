@@ -487,11 +487,12 @@ public class MainActivity extends AppCompatActivity {
         status.setText("Checking local Chichewa models…");
         playback.setVisibility(View.GONE);
         network.execute(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
             File dir = new File(getFilesDir(), "recordings");
             if (!dir.exists()) dir.mkdirs();
             File target = new File(dir, safeName(text) + "-" + System.currentTimeMillis() + ".wav");
             try {
-                OfflineTtsEngine.generate(this, text, target,
+                OfflineTtsEngine.generate(getApplicationContext(), text, target,
                         prefs().getString("tone_mode", "neural"),
                         message -> main.post(() -> status.setText(message)));
                 if (!target.exists() || target.length() < 44)
@@ -506,8 +507,8 @@ public class MainActivity extends AppCompatActivity {
                     playback.setVisibility(View.VISIBLE);
                     Toast.makeText(this, "Generated on this device", Toast.LENGTH_SHORT).show();
                 });
-            } catch (Exception e) {
-                String message = e.getMessage() == null ? "Offline generation failed." : e.getMessage();
+            } catch (Throwable e) {
+                String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 main.post(() -> {
                     generate.setEnabled(true);
                     orb.setGenerating(false);
