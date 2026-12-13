@@ -305,9 +305,13 @@ public class MainActivity extends AppCompatActivity {
             mode.setText(isOnline ? "Online · " + modelName + " model" :
                     "Offline · INT8 model bundled in this app");
             offline.setTextColor(getColor(isOnline ? R.color.text_secondary : R.color.text_primary));
+            offline.setBackgroundResource(isOnline ? R.drawable.choice_unselected_bg : R.drawable.choice_selected_bg);
             online.setTextColor(getColor(isOnline ? R.color.text_primary : R.color.text_secondary));
+            online.setBackgroundResource(isOnline ? R.drawable.choice_selected_bg : R.drawable.choice_unselected_bg);
             fp32.setTextColor(getColor(modelName.equals("FP32") ? R.color.text_primary : R.color.text_secondary));
+            fp32.setBackgroundResource(modelName.equals("FP32") ? R.drawable.choice_selected_bg : R.drawable.choice_unselected_bg);
             int8.setTextColor(getColor(modelName.equals("INT8") ? R.color.text_primary : R.color.text_secondary));
+            int8.setBackgroundResource(modelName.equals("INT8") ? R.drawable.choice_selected_bg : R.drawable.choice_unselected_bg);
             fp32.setEnabled(isOnline);
             int8.setEnabled(isOnline);
             streaming.setEnabled(isOnline);
@@ -325,7 +329,9 @@ public class MainActivity extends AppCompatActivity {
         Runnable refreshTone = () -> {
             boolean useNeural = prefs().getString("tone_mode", "neural").equals("neural");
             neural.setTextColor(getColor(useNeural ? R.color.text_primary : R.color.text_secondary));
+            neural.setBackgroundResource(useNeural ? R.drawable.choice_selected_bg : R.drawable.choice_unselected_bg);
             hardcoded.setTextColor(getColor(useNeural ? R.color.text_secondary : R.color.text_primary));
+            hardcoded.setBackgroundResource(useNeural ? R.drawable.choice_unselected_bg : R.drawable.choice_selected_bg);
         };
         neural.setOnClickListener(v -> { prefs().edit().putString("tone_mode", "neural").apply(); refreshTone.run(); });
         hardcoded.setOnClickListener(v -> { prefs().edit().putString("tone_mode", "hardcoded").apply(); refreshTone.run(); });
@@ -337,8 +343,11 @@ public class MainActivity extends AppCompatActivity {
         Runnable refreshAppearance = () -> {
             String appearance = prefs().getString("appearance_mode", "light");
             light.setTextColor(getColor(appearance.equals("light") ? R.color.text_primary : R.color.text_secondary));
+            light.setBackgroundResource(appearance.equals("light") ? R.drawable.choice_selected_bg : R.drawable.choice_unselected_bg);
             dark.setTextColor(getColor(appearance.equals("dark") ? R.color.text_primary : R.color.text_secondary));
+            dark.setBackgroundResource(appearance.equals("dark") ? R.drawable.choice_selected_bg : R.drawable.choice_unselected_bg);
             system.setTextColor(getColor(appearance.equals("system") ? R.color.text_primary : R.color.text_secondary));
+            system.setBackgroundResource(appearance.equals("system") ? R.drawable.choice_selected_bg : R.drawable.choice_unselected_bg);
         };
         light.setOnClickListener(v -> setAppearance("light", refreshAppearance));
         dark.setOnClickListener(v -> setAppearance("dark", refreshAppearance));
