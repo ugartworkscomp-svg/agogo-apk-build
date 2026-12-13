@@ -615,76 +615,82 @@ public class MainActivity extends AppCompatActivity {
                 File target = new File(dir, safeName(text) + "-" + System.currentTimeMillis() + ".wav");
                 if (streaming) {
                     int sampleRate = connection.getHeaderFieldInt("X-Sample-Rate", 22050);
-                    // Store the in-progress stream beside the final recording. Android may
-                    // evict cache files while a long stream is still being received.
                     rawPcm = new File(dir, ".agogo-stream-" + System.currentTimeMillis() + ".pcm.part");
                     if (rawPcm.exists() && !rawPcm.delete())
                         throw new IllegalStateException("Cannot clear the previous temporary audio file.");
+
+                    // Network receiver and AudioTrack writer are independent. The bounded
+                    // queue provides a small read-ahead buffer without unbounded RAM growth.
+                    final byte[] END_OF_STREAM = new byte[0];
+                    final java.util.concurrent.ArrayBlockingQueue<byte[]> audioQueue =
+                            new java.util.concurrent.ArrayBlockingQueue<>(8);
+                    final java.util.concurrent.atomic.AtomicReference<Throwable> playbackFailure =
+                            new java.util.concurrent.atomic.AtomicReference<>();
+                    Thread audioConsumer = new Thread(() ->
+                            consumePcmQueue(sampleRate, audioQueue, END_OF_STREAM,
+                                    playbackFailure, status, orb), "agogo-audio-consumer");
+                    audioConsumer.start();
+
                     long total = 0;
                     int carry = -1;
-                    try (InputStream in = connection.getInputStream();
-                         FileOutputStream pcmOut = new FileOutputStream(rawPcm)) {
-                        byte[] buffer = new byte[8192];
-                        int n;
-                        while ((n = in.read(buffer)) != -1) {
-                            int offset = 0;
-                            if (carry >= 0) {
-                                byte[] aligned = new byte[n + 1];
-                                aligned[0] = (byte) carry;
-                                System.arraycopy(buffer, 0, aligned, 1, n);
-                                buffer = aligned;
-                                n++;
-                                carry = -1;
+                    boolean consumerSignalled = false;
+                    try {
+                        try (InputStream in = connection.getInputStream();
+                             FileOutputStream pcmOut = new FileOutputStream(rawPcm)) {
+                            byte[] buffer = new byte[8192];
+                            int n;
+                            while ((n = in.read(buffer)) != -1) {
+                                Throwable failed = playbackFailure.get();
+                                if (failed != null)
+                                    throw new IllegalStateException("Live playback failed: " + failed.getMessage(), failed);
+                                if (n == 0) continue;
+                                if (carry >= 0) {
+                                    byte[] aligned = new byte[n + 1];
+                                    aligned[0] = (byte) carry;
+                                    System.arraycopy(buffer, 0, aligned, 1, n);
+                                    buffer = aligned;
+                                    n++;
+                                    carry = -1;
+                                }
+                                if ((n & 1) != 0) { carry = buffer[n - 1] & 0xff; n--; }
+                                if (n <= 0) continue;
+
+                                pcmOut.write(buffer, 0, n);
+                                total += n;
+                                byte[] chunk = java.util.Arrays.copyOf(buffer, n);
+                                while (!audioQueue.offer(chunk, 200, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                                    Throwable error = playbackFailure.get();
+                                    if (error != null)
+                                        throw new IllegalStateException("Live playback failed: " + error.getMessage(), error);
+                                }
+                                float level = pcmAmplitude(chunk, n);
+                                main.post(() -> orb.setSpeakingAmplitude(level));
                             }
-                            if ((n & 1) != 0) { carry = buffer[n - 1] & 0xff; n--; }
-                            if (n <= 0) continue;
-                            pcmOut.write(buffer, 0, n);
-                            total += n;
-                            if (liveTrack == null) {
-                                int min = android.media.AudioTrack.getMinBufferSize(sampleRate,
-                                        android.media.AudioFormat.CHANNEL_OUT_MONO,
-                                        android.media.AudioFormat.ENCODING_PCM_16BIT);
-                                int bufferSize = Math.max(min, sampleRate * 2);
-                                liveTrack = new android.media.AudioTrack.Builder()
-                                        .setAudioAttributes(new android.media.AudioAttributes.Builder()
-                                                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                                                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                                        .setAudioFormat(new android.media.AudioFormat.Builder()
-                                                .setSampleRate(sampleRate)
-                                                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
-                                                .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
-                                        .setBufferSizeInBytes(bufferSize)
-                                        .setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
-                                liveTrack.play();
-                                main.post(() -> {
-                                    status.setText("Streaming speech · playing as it arrives…");
-                                    orb.setState(GraphiteOrbView.State.SPEAKING);
-                                });
-                            }
-                            int written = 0;
-                            while (written < n) {
-                                int count = liveTrack.write(buffer, written, n - written,
-                                        android.media.AudioTrack.WRITE_BLOCKING);
-                                if (count < 0) throw new IllegalStateException("Live audio playback failed (" + count + ").");
-                                written += count;
-                            }
-                            float level = pcmAmplitude(buffer, n);
-                            main.post(() -> orb.setSpeakingAmplitude(level));
+                            if (carry >= 0)
+                                throw new IllegalStateException("The audio stream ended with an incomplete PCM sample.");
+                            pcmOut.flush();
+                            pcmOut.getFD().sync();
                         }
-                        if (carry >= 0) throw new IllegalStateException("The audio stream ended with an incomplete PCM sample.");
-                    }
-                    if (total == 0) throw new IllegalStateException("The cloud service returned no streamed audio.");
-                    if (liveTrack != null) {
-                        liveTrack.stop();
-                        liveTrack.release();
-                        liveTrack = null;
+                        if (total == 0) throw new IllegalStateException("The cloud service returned no streamed audio.");
+                        audioQueue.put(END_OF_STREAM);
+                        consumerSignalled = true;
+                        audioConsumer.join();
+                        Throwable playbackError = playbackFailure.get();
+                        if (playbackError != null)
+                            throw new IllegalStateException("Live playback failed: " + playbackError.getMessage(), playbackError);
+                    } finally {
+                        if (!consumerSignalled) {
+                            audioQueue.offer(END_OF_STREAM);
+                            audioConsumer.join(3000);
+                            if (audioConsumer.isAlive()) audioConsumer.interrupt();
+                        }
                     }
                     if (!rawPcm.isFile() || rawPcm.length() != total)
                         throw new IllegalStateException("The streamed audio file is incomplete; it was not saved.");
                     writeWav(rawPcm, target, sampleRate);
                     if (!rawPcm.delete()) rawPcm.deleteOnExit();
                     rawPcm = null;
-                } else {
+                } else {                } else {
                     String type = connection.getContentType();
                     if (type == null || !type.toLowerCase(java.util.Locale.ROOT).contains("audio/wav"))
                         throw new IllegalStateException("The server did not return a WAV audio file.");
@@ -726,6 +732,72 @@ public class MainActivity extends AppCompatActivity {
                 if (connection != null) connection.disconnect();
             }
         });
+    }
+
+    private void consumePcmQueue(int sampleRate,
+                                java.util.concurrent.ArrayBlockingQueue<byte[]> queue,
+                                byte[] endMarker,
+                                java.util.concurrent.atomic.AtomicReference<Throwable> failure,
+                                TextView status, GraphiteOrbView orb) {
+        android.media.AudioTrack track = null;
+        long writtenBytes = 0;
+        try {
+            int min = android.media.AudioTrack.getMinBufferSize(sampleRate,
+                    android.media.AudioFormat.CHANNEL_OUT_MONO,
+                    android.media.AudioFormat.ENCODING_PCM_16BIT);
+            int bufferSize = Math.max(min, sampleRate * 2);
+            track = new android.media.AudioTrack.Builder()
+                    .setAudioAttributes(new android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    .setAudioFormat(new android.media.AudioFormat.Builder()
+                            .setSampleRate(sampleRate)
+                            .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                            .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
+                    .setBufferSizeInBytes(bufferSize)
+                    .setTransferMode(android.media.AudioTrack.MODE_STREAM).build();
+            boolean started = false;
+            while (true) {
+                byte[] chunk = queue.take();
+                if (chunk == endMarker) break;
+                int offset = 0;
+                while (offset < chunk.length) {
+                    int count = track.write(chunk, offset, chunk.length - offset,
+                            android.media.AudioTrack.WRITE_BLOCKING);
+                    if (count < 0)
+                        throw new IllegalStateException("AudioTrack write failed (" + count + ").");
+                    if (count == 0) continue;
+                    offset += count;
+                    writtenBytes += count;
+                }
+                if (!started) {
+                    track.play();
+                    started = true;
+                    main.post(() -> {
+                        status.setText("Streaming speech · playing while the next audio arrives…");
+                        orb.setState(GraphiteOrbView.State.SPEAKING);
+                    });
+                }
+            }
+            if (started) {
+                long expectedFrames = writtenBytes / 2L;
+                long deadline = android.os.SystemClock.elapsedRealtime() +
+                        (expectedFrames * 1000L / sampleRate) + 5000L;
+                while ((track.getPlaybackHeadPosition() & 0xffffffffL) < expectedFrames &&
+                        android.os.SystemClock.elapsedRealtime() < deadline) {
+                    Thread.sleep(10);
+                }
+                if ((track.getPlaybackHeadPosition() & 0xffffffffL) < expectedFrames)
+                    throw new IllegalStateException("Playback did not finish draining the final audio buffer.");
+            }
+        } catch (Throwable t) {
+            failure.compareAndSet(null, t);
+        } finally {
+            if (track != null) {
+                try { track.stop(); } catch (Exception ignored) {}
+                track.release();
+            }
+        }
     }
 
     private float pcmAmplitude(byte[] pcm, int length) {
