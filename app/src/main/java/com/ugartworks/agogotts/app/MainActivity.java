@@ -615,7 +615,11 @@ public class MainActivity extends AppCompatActivity {
                 File target = new File(dir, safeName(text) + "-" + System.currentTimeMillis() + ".wav");
                 if (streaming) {
                     int sampleRate = connection.getHeaderFieldInt("X-Sample-Rate", 22050);
-                    rawPcm = File.createTempFile("agogo-stream-", ".pcm", getCacheDir());
+                    // Store the in-progress stream beside the final recording. Android may
+                    // evict cache files while a long stream is still being received.
+                    rawPcm = new File(dir, ".agogo-stream-" + System.currentTimeMillis() + ".pcm.part");
+                    if (rawPcm.exists() && !rawPcm.delete())
+                        throw new IllegalStateException("Cannot clear the previous temporary audio file.");
                     long total = 0;
                     int carry = -1;
                     try (InputStream in = connection.getInputStream();
@@ -675,8 +679,10 @@ public class MainActivity extends AppCompatActivity {
                         liveTrack.release();
                         liveTrack = null;
                     }
+                    if (!rawPcm.isFile() || rawPcm.length() != total)
+                        throw new IllegalStateException("The streamed audio file is incomplete; it was not saved.");
                     writeWav(rawPcm, target, sampleRate);
-                    rawPcm.delete();
+                    if (!rawPcm.delete()) rawPcm.deleteOnExit();
                     rawPcm = null;
                 } else {
                     String type = connection.getContentType();
