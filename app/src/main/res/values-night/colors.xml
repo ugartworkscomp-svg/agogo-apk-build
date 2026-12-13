@@ -12,4 +12,6 @@
     <color name="ready">#8BA78F</color>
     <color name="bee_indigo">#AEBDF2</color>
     <color name="bee_ochre">#E0B96B</color>
+    <color name="choice_selected_bg">#263B50</color>
+    <color name="choice_selected_stroke">#63A9E8</color>
 </resources>
