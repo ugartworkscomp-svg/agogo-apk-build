@@ -70,9 +70,16 @@ public final class OfflineTtsEngine {
         File vitsFile = new File(modelDir, VITS_FILE);
 
         boolean useNeuralG2p = !"hardcoded".equals(toneMode);
+        android.app.ActivityManager.MemoryInfo memoryInfo = new android.app.ActivityManager.MemoryInfo();
+        android.app.ActivityManager activityManager =
+                (android.app.ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (activityManager != null) activityManager.getMemoryInfo(memoryInfo);
+        // Keep VITS output tensors smaller on low-RAM phones; larger devices retain
+        // wider chunks to avoid unnecessary prosodic fragmentation.
+        final int wordsPerInference = memoryInfo.totalMem > 0 && memoryInfo.totalMem <= 3L * 1024L * 1024L * 1024L ? 1 : 3;
         if (useNeuralG2p) ensureBundledModel(context, g2pFile, G2P_BYTES, progress);
         ensureBundledModel(context, vitsFile, VITS_BYTES, progress);
-        ensureSessions(g2pFile, vitsFile, useNeuralG2p, progress);
+        ensureSessions(context, g2pFile, vitsFile, useNeuralG2p, progress);
 
         File pcmFile = new File(output.getParentFile(), output.getName() + ".pcm");
         try (FileOutputStream pcmOut = new FileOutputStream(pcmFile)) {
@@ -82,7 +89,7 @@ public final class OfflineTtsEngine {
             int totalChunks = 0;
             for (String sentence : sentences) {
                 String trimmed = sentence.trim();
-                if (!trimmed.isEmpty()) totalChunks += (trimmed.split("\\s+").length + 2) / 3;
+                if (!trimmed.isEmpty()) totalChunks += (trimmed.split("\\s+").length + wordsPerInference - 1) / wordsPerInference;
             }
             int completed = 0;
             for (String sentence : sentences) {
@@ -90,8 +97,8 @@ public final class OfflineTtsEngine {
                 String[] words = sentence.trim().split("\\s+");
                 // Bound each VITS request so long input cannot create a huge native tensor
                 // or a large Java-side audio buffer on low-memory Android devices.
-                for (int start = 0; start < words.length; start += 3) {
-                    int end = Math.min(words.length, start + 3);
+                for (int start = 0; start < words.length; start += wordsPerInference) {
+                    int end = Math.min(words.length, start + wordsPerInference);
                     StringBuilder toned = new StringBuilder();
                     for (int w = start; w < end; w++) {
                         if (toned.length() > 0) toned.append(' ');
@@ -144,7 +151,7 @@ public final class OfflineTtsEngine {
         }
     }
 
-    private static synchronized void ensureSessions(File g2pFile, File vitsFile,
+    private static synchronized void ensureSessions(Context context, File g2pFile, File vitsFile,
                                                      boolean useG2p,
                                                      ProgressListener progress) throws Exception {
         if (sharedVitsSession != null && (!useG2p || sharedG2pSession != null)) return;
@@ -153,6 +160,16 @@ public final class OfflineTtsEngine {
         OrtSession.SessionOptions options = new OrtSession.SessionOptions();
         // Four-core entry-level phones perform more reliably with one inference worker.\n        int cores = Runtime.getRuntime().availableProcessors();\n        options.setIntraOpNumThreads(cores <= 4 ? 1 : 2);
         options.setInterOpNumThreads(1);
+        // Reduce retained native allocations on low-RAM devices; keep ORT defaults
+        // on larger devices where the arena can improve repeated inference speed.
+        android.app.ActivityManager.MemoryInfo memoryInfo = new android.app.ActivityManager.MemoryInfo();
+        android.app.ActivityManager am = (android.app.ActivityManager)
+                context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (am != null) am.getMemoryInfo(memoryInfo);
+        if (memoryInfo.totalMem > 0 && memoryInfo.totalMem <= 3L * 1024L * 1024L * 1024L) {
+            options.setCPUArenaAllocator(false);
+            options.setMemoryPatternOptimization(false);
+        }
         OrtSession newG2p = null;
         OrtSession newVits = null;
         try {
