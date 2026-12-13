@@ -264,6 +264,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showScreen(String screen) {
+        // Studio is a fresh workspace each time it is opened; recordings remain in Library.
+        if (!screen.equals("studio")) {
+            latestAudio = null;
+            latestText = "";
+        }
         screenContainer.removeAllViews();
         int layout = screen.equals("library") ? R.layout.library_screen :
                 screen.equals("settings") ? R.layout.settings_screen : R.layout.studio_screen;
@@ -461,7 +466,6 @@ public class MainActivity extends AppCompatActivity {
         play.setOnClickListener(v -> playLatest(status, orb));
         save.setOnClickListener(v -> saveLatest(status));
         share.setOnClickListener(v -> shareLatest(status));
-        if (latestAudio != null && latestAudio.exists()) playback.setVisibility(View.VISIBLE);
     }
 
     private void requestOfflineSpeech(String text, TextView generate,
