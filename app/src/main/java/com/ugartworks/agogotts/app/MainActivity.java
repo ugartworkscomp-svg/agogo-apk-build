@@ -296,6 +296,8 @@ public class MainActivity extends AppCompatActivity {
         TextView online = root.findViewById(R.id.settings_online);
         TextView fp32 = root.findViewById(R.id.settings_fp32);
         TextView int8 = root.findViewById(R.id.settings_int8);
+        View modelGroup = root.findViewById(R.id.settings_model_group);
+        View streamingGroup = root.findViewById(R.id.settings_streaming_group);
         Switch streaming = root.findViewById(R.id.streaming_switch);
         streaming.setOnCheckedChangeListener((button, checked) ->
                 prefs().edit().putBoolean("streaming_enabled", checked).apply());
@@ -312,9 +314,9 @@ public class MainActivity extends AppCompatActivity {
             fp32.setBackgroundResource(modelName.equals("FP32") ? R.drawable.choice_selected_bg : R.drawable.choice_unselected_bg);
             int8.setTextColor(getColor(modelName.equals("INT8") ? R.color.text_primary : R.color.text_secondary));
             int8.setBackgroundResource(modelName.equals("INT8") ? R.drawable.choice_selected_bg : R.drawable.choice_unselected_bg);
-            fp32.setEnabled(isOnline);
-            int8.setEnabled(isOnline);
-            streaming.setEnabled(isOnline);
+            // Do not display controls that cannot apply in the current mode.
+            modelGroup.setVisibility(isOnline ? View.VISIBLE : View.GONE);
+            streamingGroup.setVisibility(isOnline ? View.VISIBLE : View.GONE);
             boolean streamEnabled = isOnline && prefs().getBoolean("streaming_enabled", false);
             if (streaming.isChecked() != streamEnabled) streaming.setChecked(streamEnabled);
         };
