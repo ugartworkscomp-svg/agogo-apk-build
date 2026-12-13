@@ -17,9 +17,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.LongBuffer;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -81,42 +79,53 @@ public final class OfflineTtsEngine {
             report(progress, "Preparing Chichewa pronunciation…");
             String normalized = text.toLowerCase(Locale.ROOT).trim();
             String[] sentences = SENTENCE_SPLIT.split(normalized);
+            int totalChunks = 0;
+            for (String sentence : sentences) {
+                String trimmed = sentence.trim();
+                if (!trimmed.isEmpty()) totalChunks += (trimmed.split("\\s+").length + 9) / 10;
+            }
             int completed = 0;
             for (String sentence : sentences) {
                 if (sentence.trim().isEmpty()) continue;
-                StringBuilder toned = new StringBuilder();
                 String[] words = sentence.trim().split("\\s+");
-                for (String word : words) {
-                    if (toned.length() > 0) toned.append(' ');
-                    toned.append("hardcoded".equals(toneMode) ?
-                            getHardcodedTones(word) :
-                            getTones(word, sharedG2pSession, sharedEnvironment));
-                }
-                int[] ids = encodePhonemes(toned.toString());
-                long[] longIds = new long[ids.length];
-                for (int i = 0; i < ids.length; i++) longIds[i] = ids[i];
-                long[] lengths = new long[]{ids.length};
-                float[] scales = new float[]{0.6f, 1.15f, 0.8f};
-
-                try (OnnxTensor input = OnnxTensor.createTensor(sharedEnvironment,
-                            LongBuffer.wrap(longIds), new long[]{1, longIds.length});
-                     OnnxTensor inputLengths = OnnxTensor.createTensor(sharedEnvironment,
-                            LongBuffer.wrap(lengths), new long[]{1});
-                     OnnxTensor scaleTensor = OnnxTensor.createTensor(sharedEnvironment,
-                            FloatBuffer.wrap(scales), new long[]{3})) {
-                    java.util.Map<String, OnnxTensor> feeds = new java.util.HashMap<>();
-                    feeds.put("input", input);
-                    feeds.put("input_lengths", inputLengths);
-                    feeds.put("scales", scaleTensor);
-                    try (OrtSession.Result result = sharedVitsSession.run(feeds)) {
-                    List<Float> sentenceAudio = new ArrayList<>();
-                    flattenFloats(result.get(0).getValue(), sentenceAudio);
-                    appendNormalizedWithFade(pcmOut, sentenceAudio);
+                // Bound each VITS request so long input cannot create a huge native tensor
+                // or a large Java-side audio buffer on low-memory Android devices.
+                for (int start = 0; start < words.length; start += 10) {
+                    int end = Math.min(words.length, start + 10);
+                    StringBuilder toned = new StringBuilder();
+                    for (int w = start; w < end; w++) {
+                        if (toned.length() > 0) toned.append(' ');
+                        toned.append("hardcoded".equals(toneMode) ?
+                                getHardcodedTones(words[w]) :
+                                getTones(words[w], sharedG2pSession, sharedEnvironment));
                     }
+                    int[] ids = encodePhonemes(toned.toString());
+                    long[] longIds = new long[ids.length];
+                    for (int i = 0; i < ids.length; i++) longIds[i] = ids[i];
+                    long[] lengths = new long[]{ids.length};
+                    float[] scales = new float[]{0.6f, 1.15f, 0.8f};
+
+                    try (OnnxTensor input = OnnxTensor.createTensor(sharedEnvironment,
+                                LongBuffer.wrap(longIds), new long[]{1, longIds.length});
+                         OnnxTensor inputLengths = OnnxTensor.createTensor(sharedEnvironment,
+                                LongBuffer.wrap(lengths), new long[]{1});
+                         OnnxTensor scaleTensor = OnnxTensor.createTensor(sharedEnvironment,
+                                FloatBuffer.wrap(scales), new long[]{3})) {
+                        java.util.Map<String, OnnxTensor> feeds = new java.util.HashMap<>();
+                        feeds.put("input", input);
+                        feeds.put("input_lengths", inputLengths);
+                        feeds.put("scales", scaleTensor);
+                        try (OrtSession.Result result = sharedVitsSession.run(feeds)) {
+                            float[] chunkAudio = flattenFloats(result.get(0).getValue());
+                            appendNormalizedWithFade(pcmOut, chunkAudio);
+                        }
+                    }
+                    pcmOut.write(new byte[(int) (SAMPLE_RATE * 0.12) * 2]);
+                    completed++;
+                    report(progress, "Generating offline speech… " + completed + "/" + totalChunks);
                 }
-                pcmOut.write(new byte[(int) (SAMPLE_RATE * 0.4) * 2]);
-                completed++;
-                report(progress, "Generating offline speech… " + completed + "/" + sentences.length);
+                // Preserve a slightly longer pause at sentence boundaries.
+                pcmOut.write(new byte[(int) (SAMPLE_RATE * 0.28) * 2]);
             }
             pcmOut.flush();
             pcmOut.getFD().sync();
@@ -143,7 +152,7 @@ public final class OfflineTtsEngine {
         report(progress, "Loading Chichewa pronunciation and INT8 voice models…");
         OrtEnvironment env = OrtEnvironment.getEnvironment();
         OrtSession.SessionOptions options = new OrtSession.SessionOptions();
-        options.setIntraOpNumThreads(2);
+        // Four-core entry-level phones perform more reliably with one inference worker.\n        int cores = Runtime.getRuntime().availableProcessors();\n        options.setIntraOpNumThreads(cores <= 4 ? 1 : 2);
         options.setInterOpNumThreads(1);
         OrtSession newG2p = null;
         OrtSession newVits = null;
@@ -278,39 +287,58 @@ public final class OfflineTtsEngine {
         return ids;
     }
 
-    private static void flattenFloats(Object value, List<Float> target) {
+    private static float[] flattenFloats(Object value) {
+        int count = countFloats(value);
+        float[] output = new float[count];
+        copyFloats(value, output, new int[]{0});
+        return output;
+    }
+
+    private static int countFloats(Object value) {
+        if (value instanceof float[]) return ((float[]) value).length;
+        if (value != null && value.getClass().isArray()) {
+            int count = 0;
+            int n = java.lang.reflect.Array.getLength(value);
+            for (int i = 0; i < n; i++) count += countFloats(java.lang.reflect.Array.get(value, i));
+            return count;
+        }
+        throw new IllegalStateException("Unexpected VITS output tensor.");
+    }
+
+    private static void copyFloats(Object value, float[] output, int[] offset) {
         if (value instanceof float[]) {
-            for (float f : (float[]) value) target.add(f);
+            float[] source = (float[]) value;
+            System.arraycopy(source, 0, output, offset[0], source.length);
+            offset[0] += source.length;
             return;
         }
         if (value != null && value.getClass().isArray()) {
             int n = java.lang.reflect.Array.getLength(value);
-            for (int i = 0; i < n; i++)
-                flattenFloats(java.lang.reflect.Array.get(value, i), target);
+            for (int i = 0; i < n; i++) copyFloats(java.lang.reflect.Array.get(value, i), output, offset);
             return;
         }
         throw new IllegalStateException("Unexpected VITS output tensor.");
     }
 
     private static void appendNormalizedWithFade(OutputStream target,
-                                                 List<Float> audio) throws Exception {
+                                                 float[] audio) throws Exception {
         float peak = 0f;
-        for (float f : audio) peak = Math.max(peak, Math.abs(f));
+        for (float sample : audio) peak = Math.max(peak, Math.abs(sample));
         float gain = peak > 0f ? 0.95f / peak : 1f;
         int fade = (int) (SAMPLE_RATE * 0.08);
         byte[] buffer = new byte[8192];
         int offset = 0;
-        for (int i = 0; i < audio.size(); i++) {
+        for (int i = 0; i < audio.length; i++) {
             float envelope = 1f;
-            if (audio.size() > fade * 2) {
+            if (audio.length > fade * 2) {
                 if (i < fade) envelope = (float) i / fade;
-                else if (i >= audio.size() - fade)
-                    envelope = (float) (audio.size() - 1 - i) / fade;
+                else if (i >= audio.length - fade)
+                    envelope = (float) (audio.length - 1 - i) / fade;
             }
-            float sample = Math.max(-1f, Math.min(1f, audio.get(i) * gain * envelope));
-            short value = (short) Math.round(sample * 32767f);
-            buffer[offset++] = (byte) (value & 0xff);
-            buffer[offset++] = (byte) ((value >> 8) & 0xff);
+            float sample = Math.max(-1f, Math.min(1f, audio[i] * gain * envelope));
+            short pcm = (short) Math.round(sample * 32767f);
+            buffer[offset++] = (byte) (pcm & 0xff);
+            buffer[offset++] = (byte) ((pcm >> 8) & 0xff);
             if (offset == buffer.length) {
                 target.write(buffer, 0, offset);
                 offset = 0;
