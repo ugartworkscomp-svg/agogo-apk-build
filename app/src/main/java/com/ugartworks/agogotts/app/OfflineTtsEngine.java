@@ -37,6 +37,10 @@ public final class OfflineTtsEngine {
     private static OrtEnvironment sharedEnvironment;
     private static OrtSession sharedG2pSession;
     private static OrtSession sharedVitsSession;
+    // ONNX Runtime requires SessionOptions to outlive sessions created from them.
+    // Retain each options instance for the lifetime of its shared sessions.
+    private static final java.util.List<OrtSession.SessionOptions> sharedSessionOptions =
+            new java.util.ArrayList<>();
 
     static {
         Arrays.fill(PHONEME_IDS, -1);
@@ -180,12 +184,12 @@ public final class OfflineTtsEngine {
             sharedEnvironment = env;
             if (newG2p != null) sharedG2pSession = newG2p;
             if (newVits != null) sharedVitsSession = newVits;
+            sharedSessionOptions.add(options);
         } catch (Exception e) {
             if (newG2p != null) newG2p.close();
             if (newVits != null) newVits.close();
-            throw e;
-        } finally {
             options.close();
+            throw e;
         }
     }
 
