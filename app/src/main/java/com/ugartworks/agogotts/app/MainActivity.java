@@ -320,7 +320,7 @@ public class MainActivity extends AppCompatActivity {
     private void showAboutDialog() {
         new AlertDialog.Builder(this)
                 .setTitle("agogoTTS")
-                .setMessage("Mawu a Chichewa\nVersion " + BuildConfig.VERSION_NAME +
+                .setMessage("Mawu a Chichewa\nVersion " + "0.3.0" +
                         "\n\nagogoTTS is a Chichewa text-to-speech app for offline and online use.\n\n" +
                         "Designed & built by James Mlelemba")
                 .setPositiveButton("Close", null)
