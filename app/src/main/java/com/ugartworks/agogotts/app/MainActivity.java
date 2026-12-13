@@ -690,7 +690,7 @@ public class MainActivity extends AppCompatActivity {
                     writeWav(rawPcm, target, sampleRate);
                     if (!rawPcm.delete()) rawPcm.deleteOnExit();
                     rawPcm = null;
-                } else {                } else {
+                } else {
                     String type = connection.getContentType();
                     if (type == null || !type.toLowerCase(java.util.Locale.ROOT).contains("audio/wav"))
                         throw new IllegalStateException("The server did not return a WAV audio file.");
