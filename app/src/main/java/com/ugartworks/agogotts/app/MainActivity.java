@@ -852,7 +852,7 @@ public class MainActivity extends AppCompatActivity {
 
                 list.addView(row, new LinearLayout.LayoutParams(-1, -2));
                 View separator = new View(this);
-                separator.setBackgroundColor(getColor(R.color.divider));
+                separator.setBackgroundColor(getColor(R.color.line));
                 list.addView(separator, new LinearLayout.LayoutParams(-1, dp(1)));
 
                 View.OnClickListener start = v -> {
