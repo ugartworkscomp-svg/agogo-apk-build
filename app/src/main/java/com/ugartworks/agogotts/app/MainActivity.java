@@ -320,8 +320,8 @@ public class MainActivity extends AppCompatActivity {
     private void showAboutDialog() {
         new AlertDialog.Builder(this)
                 .setTitle("agogoTTS")
-                .setMessage("Mawu a Chichewa\\nVersion " + BuildConfig.VERSION_NAME +
-                        "\\n\\nagogoTTS is a Chichewa text-to-speech app for offline and online use.\\n\\n" +
+                .setMessage("Mawu a Chichewa\nVersion " + BuildConfig.VERSION_NAME +
+                        "\n\nagogoTTS is a Chichewa text-to-speech app for offline and online use.\n\n" +
                         "Designed & built by James Mlelemba")
                 .setPositiveButton("Close", null)
                 .show();
@@ -330,9 +330,9 @@ public class MainActivity extends AppCompatActivity {
     private void showAudioModelInfo() {
         new AlertDialog.Builder(this)
                 .setTitle("Audio and model information")
-                .setMessage("Offline speech\\nVITS INT8 model with the Chichewa G2P model, bundled for on-device generation.\\n\\n" +
-                        "Online speech\\nFP32 and INT8 model options. Streaming can be enabled in Settings when Online is selected.\\n\\n" +
-                        "Audio format\\nGenerated recordings are saved as WAV.")
+                .setMessage("Offline speech\nVITS INT8 model with the Chichewa G2P model, bundled for on-device generation.\n\n" +
+                        "Online speech\nFP32 and INT8 model options. Streaming can be enabled in Settings when Online is selected.\n\n" +
+                        "Audio format\nGenerated recordings are saved as WAV.")
                 .setPositiveButton("Close", null)
                 .show();
     }
@@ -340,12 +340,13 @@ public class MainActivity extends AppCompatActivity {
     private void showCreditsDialog() {
         new AlertDialog.Builder(this)
                 .setTitle("Credits")
-                .setMessage("UG ARTWORKS\\nDesigned & built by James Mlelemba")
+                .setMessage("UG ARTWORKS\nDesigned & built by James Mlelemba")
                 .setPositiveButton("Close", null)
                 .show();
     }
 
     private void bindSettings(View root) {
+        root.findViewById(R.id.settings_about).setOnClickListener(v -> showAboutDialog());
         TextView mode = root.findViewById(R.id.settings_mode);
         TextView offline = root.findViewById(R.id.settings_offline);
         TextView online = root.findViewById(R.id.settings_online);
