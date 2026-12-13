@@ -5,7 +5,7 @@
   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Settings"
       android:textColor="@color/text_primary" android:textSize="23sp" android:textStyle="bold"/>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp"
-      android:text="INFERENCE" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
+      android:text="INFERENCE" android:textColor="@color/text_primary" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"/>
   <TextView android:id="@+id/settings_mode" android:layout_width="match_parent" android:layout_height="wrap_content"
       android:layout_marginTop="9dp" android:background="@drawable/panel_bg" android:padding="16dp"
       android:text="Offline · INT8 model bundled in this app" android:textColor="@color/text_primary" android:textSize="14sp"/>
@@ -28,7 +28,7 @@
         android:text="INT8" android:textColor="@color/text_secondary" android:textSize="12sp"/>
   </LinearLayout>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
-      android:text="PRONUNCIATION" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
+      android:text="PRONUNCIATION" android:textColor="@color/text_primary" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
       android:orientation="vertical" android:background="@drawable/panel_bg" android:padding="16dp">
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Tone generation"
@@ -47,7 +47,7 @@
     </LinearLayout>
   </LinearLayout>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
-      android:text="AUDIO" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
+      android:text="AUDIO" android:textColor="@color/text_primary" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
       android:orientation="vertical" android:background="@drawable/panel_bg" android:padding="16dp">
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Streaming generation"
@@ -59,7 +59,7 @@
         android:layout_marginTop="10dp" android:text="Enable streaming" android:textColor="@color/text_primary"/>
   </LinearLayout>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
-      android:text="STORAGE" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
+      android:text="STORAGE" android:textColor="@color/text_primary" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
       android:orientation="vertical" android:background="@drawable/panel_bg" android:padding="16dp">
     <TextView android:id="@+id/storage_summary" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -70,7 +70,7 @@
         android:textColor="@color/text_primary" android:textSize="12sp"/>
   </LinearLayout>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
-      android:text="APPEARANCE" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
+      android:text="APPEARANCE" android:textColor="@color/text_primary" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
       android:orientation="horizontal" android:background="@drawable/panel_bg" android:padding="8dp">
     <TextView android:id="@+id/appearance_light" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
@@ -81,7 +81,7 @@
         android:gravity="center" android:text="System" android:textColor="@color/text_secondary" android:textSize="12sp"/>
   </LinearLayout>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
-      android:text="SEASONAL EXPERIENCE" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
+      android:text="SEASONAL EXPERIENCE" android:textColor="@color/text_primary" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
       android:orientation="vertical" android:background="@drawable/panel_bg" android:padding="14dp">
     <Switch android:id="@+id/seasonal_effects_switch" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -95,7 +95,7 @@
   <Switch android:id="@+id/reduced_motion_switch" android:layout_width="match_parent" android:layout_height="wrap_content"
       android:layout_marginTop="8dp" android:text="Reduce orb motion" android:textColor="@color/text_primary"/>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="22dp"
-      android:text="ABOUT" android:textColor="@color/text_secondary" android:textSize="10sp" android:letterSpacing="0.14"/>
+      android:text="ABOUT" android:textColor="@color/text_primary" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="9dp"
       android:orientation="horizontal" android:gravity="center_vertical" android:background="@drawable/panel_bg" android:padding="16dp">
     <ImageView android:layout_width="54dp" android:layout_height="54dp" android:src="@drawable/ic_launcher_original"
