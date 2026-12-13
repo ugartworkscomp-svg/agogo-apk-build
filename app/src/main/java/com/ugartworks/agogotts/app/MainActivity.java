@@ -119,7 +119,7 @@ public class MainActivity extends AppCompatActivity {
         navStudio.setOnClickListener(v -> showScreen("studio"));
         navLibrary.setOnClickListener(v -> showScreen("library"));
         navSettings.setOnClickListener(v -> showScreen("settings"));
-        findViewById(R.id.header_action).setOnClickListener(v -> showScreen("settings"));
+        findViewById(R.id.header_action).setOnClickListener(this::showOverflowMenu);
         showScreen("studio");
         showSplash();
         network.execute(() -> {
@@ -288,6 +288,61 @@ public class MainActivity extends AppCompatActivity {
         if (screen.equals("studio")) bindStudio(content);
         if (screen.equals("settings")) bindSettings(content);
         if (screen.equals("library")) bindLibrary(content);
+    }
+
+    private void showOverflowMenu(View anchor) {
+        PopupMenu menu = new PopupMenu(this, anchor);
+        menu.getMenu().add("Visit agogoTTS website");
+        menu.getMenu().add("Audio and model information");
+        menu.getMenu().add("About agogoTTS");
+        menu.getMenu().add("Credits");
+        menu.setOnMenuItemClickListener(item -> {
+            String title = item.getTitle().toString();
+            if (title.equals("Visit agogoTTS website")) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW,
+                            Uri.parse("https://agogotts.ugartworks-comp.workers.dev/")));
+                } catch (Exception error) {
+                    Toast.makeText(this, "Unable to open the website.", Toast.LENGTH_SHORT).show();
+                }
+            } else if (title.equals("Audio and model information")) {
+                showAudioModelInfo();
+            } else if (title.equals("About agogoTTS")) {
+                showAboutDialog();
+            } else if (title.equals("Credits")) {
+                showCreditsDialog();
+            }
+            return true;
+        });
+        menu.show();
+    }
+
+    private void showAboutDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("agogoTTS")
+                .setMessage("Mawu a Chichewa\\nVersion " + BuildConfig.VERSION_NAME +
+                        "\\n\\nagogoTTS is a Chichewa text-to-speech app for offline and online use.\\n\\n" +
+                        "Designed & built by James Mlelemba")
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
+    private void showAudioModelInfo() {
+        new AlertDialog.Builder(this)
+                .setTitle("Audio and model information")
+                .setMessage("Offline speech\\nVITS INT8 model with the Chichewa G2P model, bundled for on-device generation.\\n\\n" +
+                        "Online speech\\nFP32 and INT8 model options. Streaming can be enabled in Settings when Online is selected.\\n\\n" +
+                        "Audio format\\nGenerated recordings are saved as WAV.")
+                .setPositiveButton("Close", null)
+                .show();
+    }
+
+    private void showCreditsDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle("Credits")
+                .setMessage("UG ARTWORKS\\nDesigned & built by James Mlelemba")
+                .setPositiveButton("Close", null)
+                .show();
     }
 
     private void bindSettings(View root) {
