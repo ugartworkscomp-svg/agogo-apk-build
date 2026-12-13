@@ -813,44 +813,47 @@ public class MainActivity extends AppCompatActivity {
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setPadding(dp(10), dp(8), dp(10), dp(8));
-                row.setBackgroundResource(R.drawable.panel_bg);
+                row.setMinimumHeight(dp(52));
+                row.setPadding(dp(4), dp(3), dp(2), dp(3));
 
-                TextView play = new TextView(this);
-                play.setText(playingPath.equals(file.getAbsolutePath()) ? "Ⅱ" : "▶");
-                play.setTextColor(getColor(R.color.accent));
-                play.setTextSize(19);
-                play.setGravity(Gravity.CENTER);
-                row.addView(play, new LinearLayout.LayoutParams(dp(44), dp(48)));
+                TextView fileIcon = new TextView(this);
+                fileIcon.setText(playingPath.equals(file.getAbsolutePath()) ? "▶" : "♫");
+                fileIcon.setTextColor(getColor(R.color.text_secondary));
+                fileIcon.setTextSize(18);
+                fileIcon.setGravity(Gravity.CENTER);
+                row.addView(fileIcon, new LinearLayout.LayoutParams(dp(30), dp(42)));
 
                 LinearLayout details = new LinearLayout(this);
                 details.setOrientation(LinearLayout.VERTICAL);
-                details.setPadding(dp(8), 0, dp(8), 0);
+                details.setGravity(Gravity.CENTER_VERTICAL);
+                details.setPadding(dp(7), 0, dp(4), 0);
                 TextView title = new TextView(this);
                 title.setText(name);
                 title.setTextColor(getColor(R.color.text_primary));
                 title.setTextSize(14);
                 title.setMaxLines(1);
-                title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                title.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
                 TextView meta = new TextView(this);
-                meta.setText(android.text.format.DateFormat.format("dd MMM yyyy · HH:mm", file.lastModified()) +
-                        " · " + formatBytes(file.length()));
+                meta.setText(android.text.format.DateFormat.format("dd MMM yyyy, HH:mm", file.lastModified()) +
+                        "    " + formatBytes(file.length()));
                 meta.setTextColor(getColor(R.color.text_secondary));
-                meta.setTextSize(11);
+                meta.setTextSize(10);
+                meta.setSingleLine(true);
                 details.addView(title);
                 details.addView(meta);
                 row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
 
                 TextView more = new TextView(this);
                 more.setText("⋮");
-                more.setTextSize(22);
+                more.setTextSize(20);
                 more.setGravity(Gravity.CENTER);
                 more.setTextColor(getColor(R.color.text_secondary));
-                row.addView(more, new LinearLayout.LayoutParams(dp(38), dp(48)));
+                row.addView(more, new LinearLayout.LayoutParams(dp(34), dp(42)));
 
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-                params.bottomMargin = dp(8);
-                list.addView(row, params);
+                list.addView(row, new LinearLayout.LayoutParams(-1, -2));
+                View separator = new View(this);
+                separator.setBackgroundColor(getColor(R.color.divider));
+                list.addView(separator, new LinearLayout.LayoutParams(-1, dp(1)));
 
                 View.OnClickListener start = v -> {
                     latestAudio = file;
@@ -858,7 +861,7 @@ public class MainActivity extends AppCompatActivity {
                     if (playingPath.equals(file.getAbsolutePath())) sendPlaybackAction(PlaybackService.ACTION_TOGGLE, null);
                     else playFile(file, null, null);
                 };
-                play.setOnClickListener(start);
+                fileIcon.setOnClickListener(start);
                 title.setOnClickListener(start);
                 meta.setOnClickListener(start);
                 row.setOnClickListener(start);
@@ -879,7 +882,8 @@ public class MainActivity extends AppCompatActivity {
                                         if (file.delete()) {
                                             if (latestAudio != null && latestAudio.equals(file)) latestAudio = null;
                                             list.removeView(row);
-                                            if (list.getChildCount() == 0) {
+                                            list.removeView(separator);
+                                            if (list.getChildCount() <= 1) {
                                                 empty.setVisibility(View.VISIBLE);
                                                 empty.setText("Your generated audio will appear here.");
                                             }
