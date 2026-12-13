@@ -584,7 +584,8 @@ public class MainActivity extends AppCompatActivity {
                                 int min = android.media.AudioTrack.getMinBufferSize(sampleRate,
                                         android.media.AudioFormat.CHANNEL_OUT_MONO,
                                         android.media.AudioFormat.ENCODING_PCM_16BIT);
-                                int bufferSize = Math.max(min, sampleRate * 2);
+                                // Queue several seconds so network reads do not starve playback between sentences.
+                                int bufferSize = Math.max(min, sampleRate * 6);
                                 liveTrack = new android.media.AudioTrack.Builder()
                                         .setAudioAttributes(new android.media.AudioAttributes.Builder()
                                                 .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
@@ -615,6 +616,9 @@ public class MainActivity extends AppCompatActivity {
                     }
                     if (total == 0) throw new IllegalStateException("The cloud service returned no streamed audio.");
                     if (liveTrack != null) {
+                        // AudioTrack.write() queues data; wait for the final PCM frames to play.
+                        long queuedFrames = total / 2;
+                        while (liveTrack.getPlaybackHeadPosition() < queuedFrames) Thread.sleep(10);
                         liveTrack.stop();
                         liveTrack.release();
                         liveTrack = null;
