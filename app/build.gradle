@@ -5,7 +5,7 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'com.ugartworks.agogotts.app'
-        minSdk 23
+        minSdk 24
         targetSdk 35
         versionCode 3
         versionName '0.3.0'
