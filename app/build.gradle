@@ -32,7 +32,7 @@ configurations.configureEach {
 dependencies {
     implementation 'androidx.core:core:1.15.0'
     implementation 'androidx.appcompat:appcompat:1.7.0'
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.19.2'
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
 }
 
 def generatedBeeRes = layout.buildDirectory.dir("generated/agogoBeeRes")
