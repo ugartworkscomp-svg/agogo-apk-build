@@ -161,35 +161,97 @@ public final class OfflineTtsEngine {
         if (sharedVitsSession != null && (!useG2p || sharedG2pSession != null)) return;
         report(progress, "Loading Chichewa pronunciation and INT8 voice models…");
         OrtEnvironment env = OrtEnvironment.getEnvironment();
-        OrtSession.SessionOptions options = new OrtSession.SessionOptions();
-        // Four-core entry-level phones perform more reliably with one inference worker.\n        int cores = Runtime.getRuntime().availableProcessors();\n        options.setIntraOpNumThreads(cores <= 4 ? 1 : 2);
-        options.setInterOpNumThreads(1);
-        // Reduce retained native allocations on low-RAM devices; keep ORT defaults
-        // on larger devices where the arena can improve repeated inference speed.
-        android.app.ActivityManager.MemoryInfo memoryInfo = new android.app.ActivityManager.MemoryInfo();
-        android.app.ActivityManager am = (android.app.ActivityManager)
-                context.getSystemService(Context.ACTIVITY_SERVICE);
-        if (am != null) am.getMemoryInfo(memoryInfo);
-        if (memoryInfo.totalMem > 0 && memoryInfo.totalMem <= 3L * 1024L * 1024L * 1024L) {
-            options.setCPUArenaAllocator(false);
-            options.setMemoryPatternOptimization(false);
+
+        OrtSession.SessionOptions options;
+        boolean xnnpackEnabled = true;
+        try {
+            options = createSessionOptions(context, true);
+        } catch (Exception providerError) {
+            xnnpackEnabled = false;
+            android.util.Log.w("agogoTTS", "XNNPACK unavailable; using CPU execution provider.",
+                    providerError);
+            options = createSessionOptions(context, false);
         }
+
+        OrtSession[] created;
+        try {
+            created = createMissingSessions(env, g2pFile, vitsFile, useG2p, options);
+        } catch (Exception xnnpackError) {
+            options.close();
+            if (!xnnpackEnabled) throw xnnpackError;
+
+            android.util.Log.w("agogoTTS",
+                    "XNNPACK session creation failed; retrying with CPU execution provider.",
+                    xnnpackError);
+            options = createSessionOptions(context, false);
+            try {
+                created = createMissingSessions(env, g2pFile, vitsFile, useG2p, options);
+            } catch (Exception cpuError) {
+                options.close();
+                throw cpuError;
+            }
+        }
+
+        sharedEnvironment = env;
+        if (created[0] != null) sharedG2pSession = created[0];
+        if (created[1] != null) sharedVitsSession = created[1];
+        sharedSessionOptions.add(options);
+    }
+
+    private static OrtSession.SessionOptions createSessionOptions(Context context,
+                                                                    boolean useXnnpack)
+            throws Exception {
+        OrtSession.SessionOptions options = new OrtSession.SessionOptions();
+        try {
+            int cores = Math.max(1, Runtime.getRuntime().availableProcessors());
+            options.setExecutionMode(OrtSession.SessionOptions.ExecutionMode.SEQUENTIAL);
+            options.setIntraOpNumThreads(useXnnpack ? 1 : (cores <= 4 ? 1 : Math.min(4, cores)));
+            options.setInterOpNumThreads(1);
+            options.addConfigEntry("session.intra_op.allow_spinning", "0");
+
+            android.app.ActivityManager.MemoryInfo memoryInfo =
+                    new android.app.ActivityManager.MemoryInfo();
+            android.app.ActivityManager am = (android.app.ActivityManager)
+                    context.getSystemService(Context.ACTIVITY_SERVICE);
+            if (am != null) am.getMemoryInfo(memoryInfo);
+
+            // Keep the CPU arena enabled for allocation reuse. Disable memory-pattern
+            // caching on low-RAM devices because VITS input shapes vary by word length.
+            if (memoryInfo.totalMem > 0 &&
+                    memoryInfo.totalMem <= 3L * 1024L * 1024L * 1024L) {
+                options.setMemoryPatternOptimization(false);
+            }
+
+            if (useXnnpack) {
+                int xnnThreads = cores <= 4 ? 2 : Math.min(4, cores - 1);
+                options.addXnnpack(java.util.Collections.singletonMap(
+                        "intra_op_num_threads", Integer.toString(xnnThreads)));
+            }
+            return options;
+        } catch (Exception error) {
+            options.close();
+            throw error;
+        }
+    }
+
+    private static OrtSession[] createMissingSessions(OrtEnvironment env, File g2pFile,
+                                                        File vitsFile, boolean useG2p,
+                                                        OrtSession.SessionOptions options)
+            throws Exception {
         OrtSession newG2p = null;
         OrtSession newVits = null;
         try {
-            if (useG2p && sharedG2pSession == null)
+            if (useG2p && sharedG2pSession == null) {
                 newG2p = env.createSession(g2pFile.getAbsolutePath(), options);
-            if (sharedVitsSession == null)
+            }
+            if (sharedVitsSession == null) {
                 newVits = env.createSession(vitsFile.getAbsolutePath(), options);
-            sharedEnvironment = env;
-            if (newG2p != null) sharedG2pSession = newG2p;
-            if (newVits != null) sharedVitsSession = newVits;
-            sharedSessionOptions.add(options);
-        } catch (Exception e) {
+            }
+            return new OrtSession[]{newG2p, newVits};
+        } catch (Exception error) {
             if (newG2p != null) newG2p.close();
             if (newVits != null) newVits.close();
-            options.close();
-            throw e;
+            throw error;
         }
     }
 
